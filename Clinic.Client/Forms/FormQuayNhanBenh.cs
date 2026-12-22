@@ -5,7 +5,7 @@ public partial class FormQuayNhanBenh : Form
     public FormQuayNhanBenh(string serverAddress = "127.0.0.1:5000")
     {
         InitializeComponent();
-        lblTrangThaiKetNoi.Text = $"â— MÃ¡y chá»§: {serverAddress} (ChÆ°a káº¿t ná»‘i)";
+        lblTrangThaiKetNoi.Text = $"● Máy chủ: {serverAddress} (Chưa kết nối)";
         cboGioiTinh.SelectedIndex = 0;
         cboLocPhong.SelectedIndex = 0;
         cboLocTrangThai.SelectedIndex = 0;
@@ -13,7 +13,7 @@ public partial class FormQuayNhanBenh : Form
 
     private void btnTimKiem_Click(object sender, EventArgs e)
     {
-        MessageBox.Show("Chá»©c nÄƒng tÃ¬m há»“ sÆ¡ bá»‡nh nhÃ¢n cÅ© sáº½ ná»‘i vá»›i táº§ng TCP Server.", "Quáº§y nháº­n bá»‡nh", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show("Chức năng tìm hồ sơ bệnh nhân cũ sẽ nối với tầng TCP Server.", "Quầy nhận bệnh", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void btnTaoMoi_Click(object sender, EventArgs e)
@@ -25,7 +25,7 @@ public partial class FormQuayNhanBenh : Form
         txtSoDienThoai.Clear();
         txtDiaChi.Clear();
         radVangLai.Checked = true;
-        lblChiDinhTreo.Text = "KhÃ´ng cÃ³ chá»‰ Ä‘á»‹nh treo â†’ VÃ o hÃ ng chá» PhÃ²ng 1";
+        lblChiDinhTreo.Text = "Không có chỉ định treo → Vào hàng chờ Phòng 1";
         lblChiDinhTreo.BackColor = Color.FromArgb(232, 245, 233);
         lblChiDinhTreo.ForeColor = Color.FromArgb(27, 94, 32);
         txtHoTen.Focus();
@@ -35,21 +35,21 @@ public partial class FormQuayNhanBenh : Form
     {
         if (string.IsNullOrWhiteSpace(txtHoTen.Text))
         {
-            MessageBox.Show("Vui lÃ²ng nháº­p há» tÃªn bá»‡nh nhÃ¢n.", "Thiáº¿u thÃ´ng tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("Vui lòng nhập họ tên bệnh nhân.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             txtHoTen.Focus();
             return;
         }
 
-        MessageBox.Show("Sáº½ gá»­i yÃªu cáº§u Ä‘Äƒng kÃ½ & cáº¥p STT qua socket TCP (cÃ³ Idempotency Key).", "Quáº§y nháº­n bá»‡nh", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show("Sẽ gửi yêu cầu đăng ký & cấp STT qua socket TCP (có Idempotency Key).", "Quầy nhận bệnh", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void btnDangKy10_Click(object sender, EventArgs e)
     {
-        MessageBox.Show("Sáº½ gá»­i 10 yÃªu cáº§u Ä‘Äƒng kÃ½ liÃªn tiáº¿p qua socket TCP (ká»‹ch báº£n D5).", "ÄÄƒng kÃ½ 10 bá»‡nh nhÃ¢n", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show("Sẽ gửi 10 yêu cầu đăng ký liên tiếp qua socket TCP (kịch bản D5).", "Đăng ký 10 bệnh nhân", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void btnLamMoi_Click(object sender, EventArgs e)
     {
-        MessageBox.Show("Sáº½ táº£i láº¡i danh sÃ¡ch hÃ ng chá» tá»« mÃ¡y chá»§.", "LÃ m má»›i", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show("Sẽ tải lại danh sách hàng chờ từ máy chủ.", "Làm mới", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 }

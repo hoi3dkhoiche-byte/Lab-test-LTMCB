@@ -7,20 +7,20 @@ public partial class FormPhong2ThinhLuc : Form
     public FormPhong2ThinhLuc(string serverAddress = "127.0.0.1:5000")
     {
         InitializeComponent();
-        lblTrangThaiKetNoi.Text = $"â— MÃ¡y chá»§: {serverAddress} (ChÆ°a káº¿t ná»‘i)";
+        lblTrangThaiKetNoi.Text = $"● Máy chủ: {serverAddress} (Chưa kết nối)";
     }
 
     private void btnGoiTiepTheo_Click(object sender, EventArgs e)
     {
-        MessageBox.Show("Sáº½ gá»i bá»‡nh nhÃ¢n tiáº¿p theo trong hÃ ng chá» PhÃ²ng 2 tá»« mÃ¡y chá»§ TCP.", "PhÃ²ng 2 - Äo thÃ­nh lá»±c", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show("Sẽ gọi bệnh nhân tiếp theo trong hàng chờ Phòng 2 từ máy chủ TCP.", "Phòng 2 - Đo thính lực", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void btnChonAnh_Click(object sender, EventArgs e)
     {
         using var ofd = new OpenFileDialog
         {
-            Title = "Chá»n hÃ¬nh áº£nh thÃ­nh lá»±c Ä‘á»“",
-            Filter = "HÃ¬nh áº£nh (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp|Táº¥t cáº£ tá»‡p (*.*)|*.*"
+            Title = "Chọn hình ảnh thính lực đồ",
+            Filter = "Hình ảnh (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp|Tất cả tệp (*.*)|*.*"
         };
 
         if (ofd.ShowDialog() != DialogResult.OK)
@@ -48,10 +48,10 @@ public partial class FormPhong2ThinhLuc : Form
     {
         if (string.IsNullOrEmpty(_selectedImagePath))
         {
-            MessageBox.Show("Vui lÃ²ng chá»n hÃ¬nh áº£nh thÃ­nh lá»±c Ä‘á»“ trÆ°á»›c khi lÆ°u.", "Thiáº¿u tá»‡p káº¿t quáº£", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("Vui lòng chọn hình ảnh thính lực đồ trước khi lưu.", "Thiếu tệp kết quả", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
-        MessageBox.Show("Sáº½ gá»­i áº£nh thÃ­nh lá»±c Ä‘á»“ & káº¿t luáº­n lÃªn mÃ¡y chá»§ TCP vÃ  chuyá»ƒn bá»‡nh nhÃ¢n quay láº¡i hÃ ng chá» PhÃ²ng 1.", "PhÃ²ng 2 - Äo thÃ­nh lá»±c", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show("Sẽ gửi ảnh thính lực đồ & kết luận lên máy chủ TCP và chuyển bệnh nhân quay lại hàng chờ Phòng 1.", "Phòng 2 - Đo thính lực", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 }
