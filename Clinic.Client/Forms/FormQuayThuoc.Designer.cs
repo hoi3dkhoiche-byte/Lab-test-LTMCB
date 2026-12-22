@@ -72,7 +72,7 @@ partial class FormQuayThuoc
         lblTitle.Name = "lblTitle";
         lblTitle.Size = new Size(275, 25);
         lblTitle.TabIndex = 0;
-        lblTitle.Text = "PHÃ’NG 4 â€” QUáº¦Y PHÃT THUá»C";
+        lblTitle.Text = "PHÒNG 4 — QUẦY PHÁT THUỐC";
         // 
         // lblTrangThaiKetNoi
         // 
@@ -84,7 +84,7 @@ partial class FormQuayThuoc
         lblTrangThaiKetNoi.Name = "lblTrangThaiKetNoi";
         lblTrangThaiKetNoi.Size = new Size(288, 17);
         lblTrangThaiKetNoi.TabIndex = 1;
-        lblTrangThaiKetNoi.Text = "â— MÃ¡y chá»§: 127.0.0.1:5000 (ChÆ°a káº¿t ná»‘i)";
+        lblTrangThaiKetNoi.Text = "● Máy chủ: 127.0.0.1:5000 (Chưa kết nối)";
         // 
         // splitMain
         // 
@@ -116,7 +116,7 @@ partial class FormQuayThuoc
         grpChoThuoc.Size = new Size(400, 587);
         grpChoThuoc.TabIndex = 0;
         grpChoThuoc.TabStop = false;
-        grpChoThuoc.Text = "HÃ ng chá» Quáº§y thuá»‘c";
+        grpChoThuoc.Text = "Hàng chờ Quầy thuốc";
         // 
         // btnGoiLayThuoc
         // 
@@ -130,7 +130,7 @@ partial class FormQuayThuoc
         btnGoiLayThuoc.Name = "btnGoiLayThuoc";
         btnGoiLayThuoc.Size = new Size(394, 40);
         btnGoiLayThuoc.TabIndex = 0;
-        btnGoiLayThuoc.Text = "Gá»i sá»‘ (Má»i Ä‘áº¿n láº¥y thuá»‘c)";
+        btnGoiLayThuoc.Text = "Gọi số (Mời đến lấy thuốc)";
         btnGoiLayThuoc.UseVisualStyleBackColor = false;
         btnGoiLayThuoc.Click += btnGoiLayThuoc_Click;
         // 
@@ -161,21 +161,21 @@ partial class FormQuayThuoc
         // colMaBN
         // 
         colMaBN.FillWeight = 75F;
-        colMaBN.HeaderText = "MÃ£ BN";
+        colMaBN.HeaderText = "Mã BN";
         colMaBN.Name = "colMaBN";
         colMaBN.ReadOnly = true;
         // 
         // colHoTen
         // 
         colHoTen.FillWeight = 135F;
-        colHoTen.HeaderText = "Há» tÃªn";
+        colHoTen.HeaderText = "Họ tên";
         colHoTen.Name = "colHoTen";
         colHoTen.ReadOnly = true;
         // 
         // colTrangThai
         // 
         colTrangThai.FillWeight = 115F;
-        colTrangThai.HeaderText = "Tráº¡ng thÃ¡i";
+        colTrangThai.HeaderText = "Trạng thái";
         colTrangThai.Name = "colTrangThai";
         colTrangThai.ReadOnly = true;
         // 
@@ -194,7 +194,7 @@ partial class FormQuayThuoc
         grpToaThuoc.Size = new Size(640, 587);
         grpToaThuoc.TabIndex = 0;
         grpToaThuoc.TabStop = false;
-        grpToaThuoc.Text = "Chi tiáº¿t toa thuá»‘c & PhÃ¡t thuá»‘c";
+        grpToaThuoc.Text = "Chi tiết toa thuốc && Phát thuốc";
         // 
         // lblThongTinToa
         // 
@@ -208,7 +208,7 @@ partial class FormQuayThuoc
         lblThongTinToa.Padding = new Padding(10, 8, 10, 8);
         lblThongTinToa.Size = new Size(620, 62);
         lblThongTinToa.TabIndex = 0;
-        lblThongTinToa.Text = "Bá»‡nh nhÃ¢n: (ChÆ°a chá»n) â€” STT: ---\r\nCháº©n Ä‘oÃ¡n: ---";
+        lblThongTinToa.Text = "Bệnh nhân: (Chưa chọn) — STT: ---\r\nChẩn đoán: ---";
         // 
         // dgvChiTietToa
         // 
@@ -230,21 +230,21 @@ partial class FormQuayThuoc
         // colTenThuoc
         // 
         colTenThuoc.FillWeight = 135F;
-        colTenThuoc.HeaderText = "TÃªn thuá»‘c";
+        colTenThuoc.HeaderText = "Tên thuốc";
         colTenThuoc.Name = "colTenThuoc";
         colTenThuoc.ReadOnly = true;
         // 
         // colLieuDung
         // 
         colLieuDung.FillWeight = 155F;
-        colLieuDung.HeaderText = "Liá»u dÃ¹ng / CÃ¡ch dÃ¹ng";
+        colLieuDung.HeaderText = "Liều dùng / Cách dùng";
         colLieuDung.Name = "colLieuDung";
         colLieuDung.ReadOnly = true;
         // 
         // colSoLuong
         // 
         colSoLuong.FillWeight = 55F;
-        colSoLuong.HeaderText = "Sá»‘ lÆ°á»£ng";
+        colSoLuong.HeaderText = "Số lượng";
         colSoLuong.Name = "colSoLuong";
         colSoLuong.ReadOnly = true;
         // 
@@ -260,7 +260,7 @@ partial class FormQuayThuoc
         lblTaiKhamInfo.Padding = new Padding(10, 0, 10, 0);
         lblTaiKhamInfo.Size = new Size(620, 46);
         lblTaiKhamInfo.TabIndex = 2;
-        lblTaiKhamInfo.Text = "NgÃ y tÃ¡i khÃ¡m: KhÃ´ng  |  Chá»‰ Ä‘á»‹nh láº§n tÃ¡i khÃ¡m sau: KhÃ´ng";
+        lblTaiKhamInfo.Text = "Ngày tái khám: Không  |  Chỉ định lần tái khám sau: Không";
         lblTaiKhamInfo.TextAlign = ContentAlignment.MiddleLeft;
         // 
         // btnPhatThuoc
@@ -275,7 +275,7 @@ partial class FormQuayThuoc
         btnPhatThuoc.Name = "btnPhatThuoc";
         btnPhatThuoc.Size = new Size(620, 46);
         btnPhatThuoc.TabIndex = 3;
-        btnPhatThuoc.Text = "XÃ¡c nháº­n phÃ¡t thuá»‘c (HoÃ n táº¥t lÆ°á»£t khÃ¡m)";
+        btnPhatThuoc.Text = "Xác nhận phát thuốc (Hoàn tất lượt khám)";
         btnPhatThuoc.UseVisualStyleBackColor = false;
         btnPhatThuoc.Click += btnPhatThuoc_Click;
         // 
@@ -298,14 +298,14 @@ partial class FormQuayThuoc
         lblThuPhat.Name = "lblThuPhat";
         lblThuPhat.Size = new Size(182, 15);
         lblThuPhat.TabIndex = 0;
-        lblThuPhat.Text = "PhÃ¡t nhanh theo STT (kiá»ƒm tra D7):";
+        lblThuPhat.Text = "Phát nhanh theo STT (kiểm tra D7):";
         // 
         // txtSttThuPhat
         // 
         txtSttThuPhat.Font = new Font("Segoe UI", 9.5F);
         txtSttThuPhat.Location = new Point(190, 16);
         txtSttThuPhat.Name = "txtSttThuPhat";
-        txtSttThuPhat.PlaceholderText = "Nháº­p STT...";
+        txtSttThuPhat.PlaceholderText = "Nhập STT...";
         txtSttThuPhat.Size = new Size(125, 24);
         txtSttThuPhat.TabIndex = 1;
         // 
@@ -316,7 +316,7 @@ partial class FormQuayThuoc
         btnPhatTheoStt.Name = "btnPhatTheoStt";
         btnPhatTheoStt.Size = new Size(145, 26);
         btnPhatTheoStt.TabIndex = 2;
-        btnPhatTheoStt.Text = "Gá»­i lá»‡nh phÃ¡t thuá»‘c";
+        btnPhatTheoStt.Text = "Gửi lệnh phát thuốc";
         btnPhatTheoStt.UseVisualStyleBackColor = true;
         btnPhatTheoStt.Click += btnPhatTheoStt_Click;
         // 
@@ -331,7 +331,7 @@ partial class FormQuayThuoc
         MinimumSize = new Size(920, 580);
         Name = "FormQuayThuoc";
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "PhÃ²ng 4 - Quáº§y thuá»‘c - PhÃ²ng khÃ¡m Tai MÅ©i Há»ng";
+        Text = "Phòng 4 - Quầy thuốc - Phòng khám Tai Mũi Họng";
         pnlHeader.ResumeLayout(false);
         pnlHeader.PerformLayout();
         splitMain.Panel1.ResumeLayout(false);
