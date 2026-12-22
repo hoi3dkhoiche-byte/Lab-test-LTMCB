@@ -58,6 +58,32 @@ public partial class FormQuayThuoc : Form
                 item.PatientName,
                 PatientStatus.ToDisplayText(item.Status));
         }
+
+        // D4: Keep/restore currently called pharmacy visit across reconnects.
+        if (_selectedVisit is not null)
+        {
+            var updated = _pharmacyQueue.FirstOrDefault(v => v.VisitId == _selectedVisit.VisitId);
+            if (updated is not null)
+            {
+                _selectedVisit = updated;
+            }
+            else
+            {
+                _selectedVisit = null;
+                lblThongTinToa.Text = "Chưa chọn bệnh nhân";
+                dgvChiTietToa.Rows.Clear();
+                lblTaiKhamInfo.Text = string.Empty;
+            }
+        }
+        else
+        {
+            var called = _pharmacyQueue.FirstOrDefault(v => v.Status == PatientStatus.CalledPharmacy);
+            if (called is not null)
+            {
+                _selectedVisit = called;
+                lblThongTinToa.Text = $"STT {called.QueueNumber} — {called.PatientName} (Mời đến lấy thuốc)";
+            }
+        }
     }
 
     private async void btnGoiLayThuoc_Click(object sender, EventArgs e)

@@ -13,6 +13,8 @@ public sealed class IdempotentRegistrationQueue
     private readonly ClinicTcpClient _client;
     private readonly ConcurrentDictionary<string, RegisterPatientRequest> _pendingBatch = new();
     private int _isFlushing;
+    private string? _lastSingleFingerprint;
+    private string? _lastConfirmedPatientId;
 
     public string CurrentSingleKey { get; private set; } = NewKey();
     public int PendingBatchCount => _pendingBatch.Count;
@@ -38,25 +40,55 @@ public sealed class IdempotentRegistrationQueue
     public void ResetSingleKey()
     {
         CurrentSingleKey = NewKey();
+        _lastSingleFingerprint = null;
+        _lastConfirmedPatientId = null;
     }
 
-    public Task<ApiResult<RegisterPatientResponse>> RegisterSingleAsync(
+    /// <summary>
+    /// Keeps the same IdempotencyKey while retrying the exact same patient payload (D5),
+    /// but automatically rotates the key if the operator enters a different patient without clicking "Tạo mới".
+    /// </summary>
+    public async Task<ApiResult<RegisterPatientResponse>> RegisterSingleAsync(
         RegisterPatientRequest request,
         CancellationToken ct = default)
     {
-        return _client.SendRequestAsync<RegisterPatientRequest, RegisterPatientResponse>(
+        var fp = BuildFingerprint(request, _lastConfirmedPatientId);
+        if (_lastSingleFingerprint is not null && !string.Equals(_lastSingleFingerprint, fp, StringComparison.Ordinal))
+        {
+            CurrentSingleKey = NewKey();
+            _lastConfirmedPatientId = null;
+            fp = BuildFingerprint(request, confirmedPatientId: null);
+        }
+
+        _lastSingleFingerprint = fp;
+
+        var res = await _client.SendRequestAsync<RegisterPatientRequest, RegisterPatientResponse>(
             ProtocolActions.RegisterPatient,
             request,
             idempotencyKey: CurrentSingleKey,
             timeout: TimeSpan.FromSeconds(8),
-            ct: ct);
+            ct: ct).ConfigureAwait(false);
+
+        if (res.Ok && res.Data is not null)
+        {
+            _lastConfirmedPatientId = res.Data.PatientId;
+        }
+
+        return res;
     }
 
     public Task EnqueueAndFlushBatchAsync(IEnumerable<RegisterPatientRequest> requests)
     {
         var list = requests.ToList();
-        _batchTotal = list.Count;
-        _batchDone = 0;
+        if (_pendingBatch.IsEmpty)
+        {
+            _batchTotal = list.Count;
+            _batchDone = 0;
+        }
+        else
+        {
+            Interlocked.Add(ref _batchTotal, list.Count);
+        }
 
         foreach (var req in list)
         {
@@ -119,6 +151,23 @@ public sealed class IdempotentRegistrationQueue
         {
             Interlocked.Exchange(ref _isFlushing, 0);
         }
+    }
+
+    private static string BuildFingerprint(RegisterPatientRequest r, string? confirmedPatientId)
+    {
+        var effectiveId = !string.IsNullOrEmpty(confirmedPatientId) &&
+                          string.Equals(r.PatientId, confirmedPatientId, StringComparison.Ordinal)
+            ? string.Empty
+            : (r.PatientId ?? string.Empty).Trim();
+
+        return string.Join("|",
+            effectiveId,
+            r.FullName.Trim(),
+            r.BirthYear,
+            r.Gender.Trim(),
+            r.Phone.Trim(),
+            r.Address.Trim(),
+            r.RegistrationType.Trim());
     }
 
     private static string NewKey() => Guid.NewGuid().ToString("N");

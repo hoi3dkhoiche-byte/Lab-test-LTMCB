@@ -63,6 +63,27 @@ public partial class FormPhong1Kham : Form
                 item.PatientName,
                 PatientStatus.ToDisplayText(item.Status));
         }
+
+        // D4: Restore active in-exam patient after server restart / reconnect.
+        var active = snapshot.AllVisits.FirstOrDefault(v => v.Status == PatientStatus.InExamRoom1);
+        if (active is not null)
+        {
+            var visitChanged = _currentVisit?.VisitId != active.VisitId;
+            _currentVisit = active;
+            lblBenhNhanDangKham.Text = $"STT {active.QueueNumber} — {active.PatientName} ({active.PatientId})";
+            UpdateSubclinicalBadge();
+            if (visitChanged)
+            {
+                _ = LoadPatientHistoryAsync(active.PatientId);
+            }
+        }
+        else if (_currentVisit is not null && snapshot.AllVisits.Count > 0)
+        {
+            _currentVisit = null;
+            _currentHistory = null;
+            lblBenhNhanDangKham.Text = "Chưa gọi bệnh nhân";
+            UpdateSubclinicalBadge();
+        }
     }
 
     private async void btnGoiTiepTheo_Click(object sender, EventArgs e)
@@ -108,7 +129,7 @@ public partial class FormPhong1Kham : Form
             ProtocolActions.GetPatientHistory,
             new PatientHistoryRequest { PatientId = patientId });
 
-        if (!res.Ok || res.Data is null)
+        if (!res.Ok || res.Data is null || _currentVisit?.PatientId != patientId)
             return;
 
         _currentHistory = res.Data;

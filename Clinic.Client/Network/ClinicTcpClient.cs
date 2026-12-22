@@ -76,17 +76,40 @@ public sealed class ClinicTcpClient : IAsyncDisposable
                 Volatile.Write(ref _lastActivityUtcTicks, DateTime.UtcNow.Ticks);
                 hasConnectedBefore = true;
 
-                var readTask = Task.Run(() => ReadLoopAsync(stream, sessionCts.Token), sessionCts.Token);
+                var readTask = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await ReadLoopAsync(stream, sessionCts.Token).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        sessionCts.Cancel();
+                    }
+                }, sessionCts.Token);
                 var heartbeatTask = Task.Run(() => HeartbeatLoopAsync(sessionCts.Token), sessionCts.Token);
 
-                SetState(ConnectionState.Connected, $"{Host}:{Port}");
+                try
+                {
+                    // D4/D5: Complete AUTH_STATION + SYNC_STATE before announcing Connected
+                    // so retry queues never race ahead of station authentication.
+                    await AuthenticateAndSyncAsync(sessionCts.Token).ConfigureAwait(false);
 
-                // D4: Authenticate station and immediately restore full queue state on connect/reconnect.
-                await AuthenticateAndSyncAsync(sessionCts.Token).ConfigureAwait(false);
+                    SetState(ConnectionState.Connected, $"{Host}:{Port}");
 
-                var completed = await Task.WhenAny(readTask, heartbeatTask).ConfigureAwait(false);
-                sessionCts.Cancel();
-                await Task.WhenAll(readTask, heartbeatTask).ConfigureAwait(false);
+                    await Task.WhenAny(readTask, heartbeatTask).ConfigureAwait(false);
+                }
+                finally
+                {
+                    sessionCts.Cancel();
+                    CloseCurrentSocket(client);
+                    if (!ct.IsCancellationRequested)
+                    {
+                        _state = ConnectionState.Reconnecting;
+                    }
+                    FailAllPending("Mất kết nối tới máy chủ TCP.");
+                    try { await Task.WhenAll(readTask, heartbeatTask).ConfigureAwait(false); } catch { }
+                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -98,8 +121,8 @@ public sealed class ClinicTcpClient : IAsyncDisposable
             }
             finally
             {
-                FailAllPending("NETWORK_DISCONNECTED", "Mất kết nối tới máy chủ TCP.");
                 CloseCurrentSocket(client);
+                FailAllPending("Mất kết nối tới máy chủ TCP.");
             }
 
             if (!ct.IsCancellationRequested)
@@ -121,16 +144,32 @@ public sealed class ClinicTcpClient : IAsyncDisposable
 
     private async Task AuthenticateAndSyncAsync(CancellationToken ct)
     {
-        var authRes = await SendRequestAsync<AuthStationRequest, AuthStationResponse>(
+        var authRes = await SendRequestCoreAsync<AuthStationRequest, AuthStationResponse>(
             ProtocolActions.AuthStation,
             new AuthStationRequest { Role = StationRole, StationId = StationId },
+            idempotencyKey: null,
             timeout: TimeSpan.FromSeconds(5),
+            requireConnectedState: false,
             ct: ct).ConfigureAwait(false);
 
         if (!authRes.Ok)
-            return;
+            throw new IOException($"AUTH_STATION failed: {authRes.ErrorMessage}");
 
-        await SyncStateAsync(ct).ConfigureAwait(false);
+        var syncRes = await SendRequestCoreAsync<object, ClinicStateSnapshotDto>(
+            ProtocolActions.SyncState,
+            new { },
+            idempotencyKey: null,
+            timeout: TimeSpan.FromSeconds(6),
+            requireConnectedState: false,
+            ct: ct).ConfigureAwait(false);
+
+        if (!syncRes.Ok)
+            throw new IOException($"SYNC_STATE failed: {syncRes.ErrorMessage}");
+
+        if (syncRes.Data is not null)
+        {
+            StateSynced?.Invoke(syncRes.Data);
+        }
     }
 
     public async Task<ApiResult<ClinicStateSnapshotDto>> SyncStateAsync(CancellationToken ct = default)
@@ -224,7 +263,10 @@ public sealed class ClinicTcpClient : IAsyncDisposable
                     {
                         mappedDl.ExpectedSha256 = start.Sha256;
                         mappedDl.ExpectedSize = start.FileSize;
-                        _activeDownloads[tid] = mappedDl;
+                        if (mappedDl.TrySetServerTransferId(tid))
+                        {
+                            _activeDownloads[tid] = mappedDl;
+                        }
                     }
                 }
                 return;
@@ -259,19 +301,36 @@ public sealed class ClinicTcpClient : IAsyncDisposable
         var (transferId, _, data) = BinaryChunkFrame.Unpack(payload);
         if (_activeDownloads.TryGetValue(transferId, out var dl))
         {
-            dl.Stream.Write(data.Span);
+            dl.WriteChunk(data.Span);
         }
     }
 
-    public async Task<ApiResult<TResp>> SendRequestAsync<TReq, TResp>(
+    public Task<ApiResult<TResp>> SendRequestAsync<TReq, TResp>(
         string action,
         TReq payload,
         string? idempotencyKey = null,
         TimeSpan? timeout = null,
         CancellationToken ct = default)
     {
+        return SendRequestCoreAsync<TReq, TResp>(
+            action,
+            payload,
+            idempotencyKey,
+            timeout,
+            requireConnectedState: true,
+            ct);
+    }
+
+    private async Task<ApiResult<TResp>> SendRequestCoreAsync<TReq, TResp>(
+        string action,
+        TReq payload,
+        string? idempotencyKey,
+        TimeSpan? timeout,
+        bool requireConnectedState,
+        CancellationToken ct)
+    {
         var stream = _stream;
-        if (stream is null || _state != ConnectionState.Connected)
+        if (stream is null || (requireConnectedState && _state != ConnectionState.Connected))
         {
             return ApiResult<TResp>.Failure("NOT_CONNECTED", "Chưa kết nối tới máy chủ TCP.", isNetworkError: true);
         }
@@ -423,7 +482,7 @@ public sealed class ClinicTcpClient : IAsyncDisposable
 
             await dl.Completion.ConfigureAwait(false);
 
-            var bytes = dl.Stream.ToArray();
+            var bytes = dl.ToArray();
             if (!string.IsNullOrEmpty(dl.ExpectedSha256))
             {
                 var actualHash = HashHelper.ComputeSha256Hex(bytes);
@@ -441,9 +500,13 @@ public sealed class ClinicTcpClient : IAsyncDisposable
         }
         finally
         {
-            _fileIdToTransferId.TryRemove(fileId, out _);
+            _fileIdToTransferId.TryRemove(new KeyValuePair<string, Guid>(fileId, localTid));
+            var serverTid = dl.DisposeAndGetServerTransferId();
             _activeDownloads.TryRemove(localTid, out _);
-            dl.Stream.Dispose();
+            if (serverTid is Guid tid)
+            {
+                _activeDownloads.TryRemove(tid, out _);
+            }
         }
     }
 
@@ -461,13 +524,13 @@ public sealed class ClinicTcpClient : IAsyncDisposable
         }
     }
 
-    private void FailAllPending(string errorCode, string message)
+    private void FailAllPending(string message)
     {
         foreach (var kv in _pendingRequests)
         {
             if (_pendingRequests.TryRemove(kv.Key, out var tcs))
             {
-                tcs.TrySetResult(ProtocolMessage.CreateError(kv.Key, string.Empty, errorCode, message));
+                tcs.TrySetException(new IOException(message));
             }
         }
 
@@ -502,12 +565,59 @@ public sealed class ClinicTcpClient : IAsyncDisposable
 
     private sealed class ActiveDownload
     {
+        private readonly object _sync = new();
         private readonly TaskCompletionSource<bool> _tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public MemoryStream Stream { get; } = new();
+        private readonly MemoryStream _stream = new();
+        private Guid? _serverTransferId;
+        private bool _disposed;
+
         public string? ExpectedSha256 { get; set; }
         public long ExpectedSize { get; set; }
         public Task Completion => _tcs.Task;
+
+        public bool TrySetServerTransferId(Guid transferId)
+        {
+            lock (_sync)
+            {
+                if (_disposed)
+                    return false;
+                _serverTransferId = transferId;
+                return true;
+            }
+        }
+
+        public void WriteChunk(ReadOnlySpan<byte> data)
+        {
+            lock (_sync)
+            {
+                if (_disposed)
+                    return;
+                _stream.Write(data);
+            }
+        }
+
+        public byte[] ToArray()
+        {
+            lock (_sync)
+            {
+                return _disposed ? Array.Empty<byte>() : _stream.ToArray();
+            }
+        }
+
         public void Complete() => _tcs.TrySetResult(true);
         public void TryCancel() => _tcs.TrySetCanceled();
+
+        public Guid? DisposeAndGetServerTransferId()
+        {
+            lock (_sync)
+            {
+                if (!_disposed)
+                {
+                    _disposed = true;
+                    _stream.Dispose();
+                }
+                return _serverTransferId;
+            }
+        }
     }
 }
