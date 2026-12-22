@@ -12,6 +12,7 @@ import time
 import psycopg
 from psycopg.rows import dict_row
 
+from giao_thuc import thanh_json
 from hop_dong import KetQua, tu_choi
 
 log = logging.getLogger("csdl")
@@ -39,7 +40,14 @@ INSERT INTO phien_ban_hang_cho VALUES (1, 0) ON CONFLICT DO NOTHING;
 """
 
 
+# Client điền patientId vào form sau lần đăng ký đầu, nên lần bấm lại sẽ khác ở đúng
+# trường này dù vẫn là một lần đăng ký.
+KHONG_SO_SANH = {"REGISTER_PATIENT": {"patientId"}}
+
+
 def _dau_van_tay(vai_tro: str, lenh: str, du_lieu: dict) -> str:
+    bo = KHONG_SO_SANH.get(lenh, ())
+    du_lieu = {k: v for k, v in du_lieu.items() if k not in bo}
     noi_dung = json.dumps([vai_tro, lenh, du_lieu], sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(noi_dung.encode("utf-8")).hexdigest()
 
@@ -98,16 +106,19 @@ class CoSoDuLieu:
                     (request_id,)).fetchone()
                 if cu:
                     if cu["dau_van_tay"] != dau:
-                        return tu_choi("REQUEST_ID_DUNG_LAI",
-                                       "Mã yêu cầu này đã dùng cho một lệnh khác"), None
-                    return KetQua(True, du_lieu=cu["tra_loi"]), None
+                        return tu_choi("IDEMPOTENCY_KEY_REUSED",
+                                       "Mã yêu cầu này đã dùng cho thông tin khác. "
+                                       "Nếu là bệnh nhân khác, hãy bấm 'BN mới' rồi đăng ký lại.")
+                    if "isDuplicateRetry" in cu["tra_loi"]:
+                        cu["tra_loi"]["isDuplicateRetry"] = True
+                    return KetQua(True, du_lieu=cu["tra_loi"])
 
                 kq = ham(conn) if ham else self._nghiep_vu.xu_ly(conn, vai_tro, lenh, du_lieu)
                 if not kq.thanh_cong:
                     # Bỏ mọi thứ B đã ghi dở trước khi từ chối.
                     raise psycopg.Rollback(tx)
 
-                tra_loi = json.dumps(kq.du_lieu or {}, ensure_ascii=False, default=str)
+                tra_loi = thanh_json(kq.du_lieu or {})
                 kq.du_lieu = json.loads(tra_loi)
                 conn.execute(
                     "INSERT INTO yeu_cau_da_xu_ly (request_id, dau_van_tay, tra_loi) VALUES (%s, %s, %s)",
@@ -115,9 +126,9 @@ class CoSoDuLieu:
                 if kq.hang_cho_thay_doi:
                     conn.execute("UPDATE phien_ban_hang_cho SET phien_ban = phien_ban + 1")
             # Tới đây đã commit (hoặc đã rollback nếu bị từ chối).
-            return kq, None
+            return kq
 
-        kq, _ = self._chay(mot_lan)
+        kq = self._chay(mot_lan)
         hang_cho = None
         if kq.thanh_cong and kq.hang_cho_thay_doi:
             try:
@@ -138,7 +149,7 @@ class CoSoDuLieu:
         def mot_lan(conn):
             with conn.transaction():
                 pb = conn.execute("SELECT phien_ban FROM phien_ban_hang_cho").fetchone()["phien_ban"]
-                return {"phien_ban": pb, "hang_cho": self._nghiep_vu.lay_hang_cho(conn)}
+                return {**self._nghiep_vu.lay_hang_cho(conn), "version": pb}
         return self._chay(mot_lan)
 
     def tim_tep(self, file_id: str) -> dict | None:

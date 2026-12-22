@@ -7,7 +7,6 @@ Chuỗi kết nối PostgreSQL lấy từ biến môi trường PHONGKHAM_DSN ho
 import argparse
 import asyncio
 import importlib
-import itertools
 import json
 import logging
 import os
@@ -15,6 +14,7 @@ import sys
 import uuid
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 
 import psycopg
 
@@ -38,9 +38,8 @@ class KetNoi:
         self.writer = writer
         self.dia_chi = writer.get_extra_info("peername")
         self.vai_tro: str | None = None
-        self.dang_nhan: dict[int, TepDangNhan] = {}
+        self.dang_nhan: dict[uuid.UUID, TepDangNhan] = {}
         self.viec_tai: set[asyncio.Task] = set()
-        self.ma_truyen = itertools.count(1)
         self._tin = deque()
         self._hang_cho: bytes | None = None     # chỉ giữ bản mới nhất
         self._manh = deque()
@@ -50,11 +49,14 @@ class KetNoi:
         writer.transport.set_write_buffer_limits(high=gt.KICH_THUOC_MANH)
 
     def gui(self, tin: dict) -> None:
+        self.gui_khung(gt.khung_json(tin))
+
+    def gui_khung(self, khung: bytes) -> None:
         if len(self._tin) >= TOI_DA_TIN_CHO_GUI:
             log.warning("%s không nhận tin, đóng kết nối", self.dia_chi)
             self.dong()
             return
-        self._tin.append(gt.khung_json(tin))
+        self._tin.append(khung)
         self._co_viec.set()
 
     def gui_hang_cho(self, khung: bytes) -> None:
@@ -99,6 +101,11 @@ class MayChu:
         self.tre_tra_loi = tre_tra_loi
         self.ket_noi: set[KetNoi] = set()
         self._phien_ban_da_gui = -1
+        self._lenh_tep = {
+            "FILE_UPLOAD_START": (QUYEN_GUI_ANH, self._bat_dau_nhan),
+            "FILE_UPLOAD_END": (QUYEN_GUI_ANH, self._ket_thuc_nhan),
+            "FILE_DOWNLOAD_REQUEST": (QUYEN_TAI_ANH, self._tai_anh),
+        }
         # Đúng một luồng: các lệnh chạy lần lượt nên không thể cấp trùng số.
         self._luong_csdl = ThreadPoolExecutor(1, "csdl")
         # Luồng riêng cho đĩa: ghi ảnh nặng không chặn lệnh gọi số.
@@ -128,7 +135,9 @@ class MayChu:
                 loai, payload = await asyncio.wait_for(gt.doc_khung(reader), self.im_lang_toi_da)
                 if loai == gt.LOAI_MANH:
                     await self._nhan_manh(kn, payload)
-                else:
+                elif loai == gt.LOAI_PING:
+                    kn.gui_khung(gt.dong_khung(gt.LOAI_PONG, b""))
+                elif loai == gt.LOAI_JSON:
                     await self._nhan_json(kn, payload)
         except asyncio.TimeoutError:
             log.info("%s im lặng quá %.0f giây", kn.dia_chi, self.im_lang_toi_da)
@@ -147,60 +156,56 @@ class MayChu:
             log.info("%s (%s) ngắt kết nối", kn.dia_chi, kn.vai_tro)
 
     async def _nhan_json(self, kn: KetNoi, payload: bytes) -> None:
-        ma = None
+        ma = lenh = None
         try:
             tin = json.loads(payload)
-            ma, lenh, du_lieu = tin["id"], tin["cmd"], tin.get("data") or {}
-            ma = str(uuid.UUID(ma))
-            if not isinstance(lenh, str) or not isinstance(du_lieu, dict):
+            ma, lenh, dl = tin["correlationId"], tin["action"], tin.get("data") or {}
+            # Client chỉ gửi idempotencyKey cho lệnh cần gửi lại; lệnh khác dùng mã của chính nó.
+            khoa = str(uuid.UUID(tin.get("idempotencyKey") or ma))
+            if not isinstance(lenh, str) or not isinstance(dl, dict):
                 raise TypeError
         except (ValueError, KeyError, TypeError, AttributeError):
-            kq = tu_choi("TIN_SAI_DINH_DANG", "Cần có id (UUID), cmd (chuỗi) và data (object)")
+            kq = tu_choi("BAD_MESSAGE", "Cần có correlationId (GUID), action (chuỗi) và data (object)")
         else:
             try:
-                kq = await self._chuyen_lenh(kn, ma, lenh, du_lieu)
+                kq = await self._chuyen_lenh(kn, ma, khoa, lenh, dl)
             except LoiTep as e:
                 kq = tu_choi(e.ma_loi, e.ly_do)
             except Exception:
                 log.exception("Lỗi khi xử lý %s từ %s", lenh, kn.dia_chi)
-                kq = tu_choi("LOI_HE_THONG", "Server gặp lỗi, hãy gửi lại với cùng mã yêu cầu")
+                kq = tu_choi("INTERNAL_ERROR", "Máy chủ gặp lỗi khi xử lý, hãy thử lại")
         if kq is not None:
-            self._tra_loi(kn, ma, kq)
+            self._tra_loi(kn, ma, lenh, kq)
 
     @staticmethod
-    def _tra_loi(kn: KetNoi, ma: str | None, kq: KetQua) -> None:
-        tin = {"kind": "res", "id": ma, "ok": kq.thanh_cong}
+    def _tra_loi(kn: KetNoi, ma, lenh, kq: KetQua) -> None:
+        tin = {"messageId": uuid.uuid4().hex, "correlationId": ma, "type": "response", "action": lenh or "",
+               "ok": kq.thanh_cong}
         if kq.thanh_cong:
             tin["data"] = kq.du_lieu or {}
         else:
-            tin["error"] = {"code": kq.ma_loi, "message": kq.ly_do}
+            tin["errorCode"], tin["errorMessage"] = kq.ma_loi, kq.ly_do
         try:
             kn.gui(tin)
         except ValueError:
             log.error("Câu trả lời quá lớn cho %s", kn.dia_chi)
-            kn.gui({"kind": "res", "id": ma, "ok": False, "error": {
-                "code": "TRA_LOI_QUA_LON", "message": "Kết quả vượt 1 MB, hãy thu hẹp yêu cầu"}})
+            kn.gui({**tin, "ok": False, "data": None, "errorCode": "RESPONSE_TOO_LARGE",
+                    "errorMessage": "Kết quả quá lớn, hãy thu hẹp yêu cầu"})
 
     # ---- chuyển lệnh ----
 
-    async def _chuyen_lenh(self, kn, ma, lenh, dl) -> KetQua | None:
-        if lenh == "PING":
-            return KetQua(True)
-        if lenh == "HELLO":
-            return await self._hello(kn, ma, dl)
+    async def _chuyen_lenh(self, kn, ma, khoa, lenh, dl) -> KetQua | None:
+        if lenh == "AUTH_STATION":
+            return self._xac_nhan_tram(kn, dl)
         if kn.vai_tro is None:
-            return tu_choi("CHUA_HELLO", "Phải gửi HELLO trước")
-        if lenh == "LAY_HANG_CHO":
+            return tu_choi("NOT_AUTHENTICATED", "Phải gửi AUTH_STATION trước")
+        if lenh == "SYNC_STATE":
             return KetQua(True, du_lieu=await self._csdl(self.csdl.hang_cho))
-        if lenh in ("GUI_ANH_BAT_DAU", "GUI_ANH_KET_THUC"):
-            if kn.vai_tro not in QUYEN_GUI_ANH:
+        if lenh in self._lenh_tep:
+            quyen, ham = self._lenh_tep[lenh]
+            if kn.vai_tro not in quyen:
                 return self._sai_quyen(kn, lenh)
-            return await (self._bat_dau_nhan if lenh == "GUI_ANH_BAT_DAU" else self._ket_thuc_nhan)(kn, ma, dl)
-        if lenh == "TAI_ANH":
-            if kn.vai_tro not in QUYEN_TAI_ANH:
-                return self._sai_quyen(kn, lenh)
-            return await self._tai_anh(kn, ma, dl)
-
+            return await ham(kn, ma, dl)
         if lenh in self.nghiep_vu.LENH_DOC:
             if kn.vai_tro not in self.nghiep_vu.LENH_DOC[lenh]:
                 return self._sai_quyen(kn, lenh)
@@ -208,38 +213,36 @@ class MayChu:
         if lenh in self.nghiep_vu.LENH_GHI:
             if kn.vai_tro not in self.nghiep_vu.LENH_GHI[lenh]:
                 return self._sai_quyen(kn, lenh)
-            kq, hang_cho = await self._csdl(self.csdl.ghi, ma, kn.vai_tro, lenh, dl)
+            kq, hang_cho = await self._csdl(self.csdl.ghi, khoa, kn.vai_tro, lenh, dl)
             if hang_cho:
                 self._phat_hang_cho(hang_cho)
-            if self.tre_tra_loi and lenh == "DANG_KY":
+            if self.tre_tra_loi and lenh == "REGISTER_PATIENT":
                 await asyncio.sleep(self.tre_tra_loi)
             return kq
-        return tu_choi("LENH_KHONG_TON_TAI", f"Server không có lệnh {lenh}")
+        return tu_choi("UNKNOWN_ACTION", f"Máy chủ không có lệnh {lenh}")
 
     @staticmethod
     def _sai_quyen(kn, lenh) -> KetQua:
-        return tu_choi("KHONG_CO_QUYEN", f"Vai trò {kn.vai_tro} không được dùng lệnh {lenh}")
+        return tu_choi("FORBIDDEN", f"Trạm {kn.vai_tro} không được dùng lệnh {lenh}")
 
-    async def _hello(self, kn, ma, dl) -> KetQua | None:
-        if dl.get("vai_tro") not in VAI_TRO:
-            return tu_choi("VAI_TRO_SAI", f"vai_tro phải là một trong: {', '.join(sorted(VAI_TRO))}")
-        if dl.get("phien_ban") != gt.PHIEN_BAN:
-            return tu_choi("PHIEN_BAN_SAI", f"Server dùng giao thức phiên bản {gt.PHIEN_BAN}")
-        kn.vai_tro = dl["vai_tro"]
-        # Vào danh sách nhận trước khi đọc, để không lỡ thay đổi xảy ra ở giữa.
+    def _xac_nhan_tram(self, kn, dl) -> KetQua:
+        if dl.get("role") not in VAI_TRO:
+            return tu_choi("INVALID_ROLE", f"role phải là một trong: {', '.join(sorted(VAI_TRO))}")
+        kn.vai_tro = dl["role"]
+        # Nhận broadcast từ lúc này, nên không lỡ thay đổi nào trước khi SYNC_STATE xong.
         self.ket_noi.add(kn)
-        hang_cho = await self._csdl(self.csdl.hang_cho)
         log.info("%s là %s", kn.dia_chi, kn.vai_tro)
-        return KetQua(True, du_lieu=hang_cho)
+        return KetQua(True, du_lieu={"role": kn.vai_tro, "stationId": dl.get("stationId") or "",
+                                     "serverTimeUtc": datetime.now(timezone.utc)})
 
     def _phat_hang_cho(self, hang_cho: dict) -> None:
-        if hang_cho["phien_ban"] <= self._phien_ban_da_gui:
+        if hang_cho["version"] <= self._phien_ban_da_gui:
             return
-        self._phien_ban_da_gui = hang_cho["phien_ban"]
+        self._phien_ban_da_gui = hang_cho["version"]
         try:
-            khung = gt.khung_json({"kind": "event", "cmd": "HANG_CHO", "data": hang_cho})
+            khung = gt.khung_json(_tin_push("PUSH_STATE_UPDATED", hang_cho))
         except ValueError:
-            log.error("Hàng chờ vượt 1 MB, không gửi được")
+            log.error("Hàng chờ quá lớn, không gửi được")
             return
         for kn in self.ket_noi:
             kn.gui_hang_cho(khung)
@@ -247,53 +250,55 @@ class MayChu:
     # ---- ảnh ----
 
     async def _bat_dau_nhan(self, kn, ma, dl) -> KetQua:
+        ma_truyen = _guid(dl, "transferId")
+        if ma_truyen in kn.dang_nhan:
+            return tu_choi("TRANSFER_EXISTS", "transferId này đang được dùng")
         if len(kn.dang_nhan) >= 4:
-            return tu_choi("QUA_NHIEU_TEP", "Chỉ được gửi tối đa 4 tệp cùng lúc")
-        tep = await self._dia(TepDangNhan, self.kho, dl.get("ten_tep"), dl.get("kich_thuoc"), dl.get("sha256"))
-        ma_truyen = next(kn.ma_truyen)
-        kn.dang_nhan[ma_truyen] = tep
-        return KetQua(True, du_lieu={"transfer_id": ma_truyen, "kich_thuoc_manh": gt.KICH_THUOC_MANH})
+            return tu_choi("TOO_MANY_UPLOADS", "Chỉ được gửi tối đa 4 tệp cùng lúc")
+        kn.dang_nhan[ma_truyen] = await self._dia(
+            TepDangNhan, self.kho, dl.get("fileName"), dl.get("fileSize"), dl.get("sha256"))
+        return KetQua(True, du_lieu={"message": "Sẵn sàng nhận tệp"})
 
     async def _nhan_manh(self, kn, payload) -> None:
-        ma_truyen, offset, du_lieu = gt.tach_manh(payload)
+        ma_truyen, chi_so, du_lieu = gt.tach_manh(payload)
         tep = kn.dang_nhan.get(ma_truyen)
         if tep:
-            await self._dia(tep.them_manh, offset, du_lieu)
+            await self._dia(tep.them_manh, chi_so, du_lieu)
 
     async def _ket_thuc_nhan(self, kn, ma, dl) -> KetQua:
-        tep = kn.dang_nhan.pop(dl.get("transfer_id"), None)
+        ma_truyen = _guid(dl, "transferId")
+        tep = kn.dang_nhan.pop(ma_truyen, None)
         if tep:
             await self._dia(tep.hoan_tat)
 
         def luu(conn):
             if tep is None:
-                return tu_choi("KHONG_CO_TEP", "Không có lần gửi này, hãy gửi lại từ GUI_ANH_BAT_DAU")
+                return tu_choi("TRANSFER_NOT_FOUND", "Không có lần gửi này, hãy gửi lại tệp từ đầu")
             conn.execute(
                 "INSERT INTO tep (file_id, ten_goc, duong_dan, kich_thuoc, sha256) VALUES (%s, %s, %s, %s, %s)",
                 (tep.file_id, tep.ten_goc, tep.ten_luu, tep.kich_thuoc, tep.sha256))
-            return KetQua(True, du_lieu={"file_id": tep.file_id, "sha256": tep.sha256})
+            return KetQua(True, du_lieu={"fileId": tep.file_id, "sha256": tep.sha256, "fileSize": tep.kich_thuoc})
 
-        # Đi qua ghi() để gửi lại lệnh này sau khi mất mạng vẫn nhận đúng file_id cũ.
-        kq, _ = await self._csdl(self.csdl.ghi, ma, kn.vai_tro, "GUI_ANH_KET_THUC", dl, luu)
+        # Khóa chống trùng là transferId: gửi lại FILE_UPLOAD_END vẫn nhận đúng fileId cũ.
+        kq, _ = await self._csdl(self.csdl.ghi, str(ma_truyen), kn.vai_tro, "FILE_UPLOAD_END",
+                                 {"transferId": str(ma_truyen)}, luu)
         return kq
 
     async def _tai_anh(self, kn, ma, dl) -> KetQua | None:
-        try:
-            file_id = str(uuid.UUID(dl.get("file_id")))
-        except (ValueError, TypeError, AttributeError):
-            return tu_choi("FILE_ID_SAI", "file_id phải là UUID")
+        file_id = str(_guid(dl, "fileId"))
         dong = await self._csdl(self.csdl.tim_tep, file_id)
         if dong is None:
-            return tu_choi("KHONG_CO_TEP", "Không tìm thấy tệp")
+            return tu_choi("FILE_NOT_FOUND", "Không tìm thấy tệp trên máy chủ")
         try:
             f = await self._dia(open, self.kho.duong_dan(dong["duong_dan"]), "rb")
         except OSError:
             log.exception("Không mở được tệp %s", file_id)
-            return tu_choi("MAT_TEP", "CSDL có tệp này nhưng không đọc được trên đĩa")
-        ma_truyen = next(kn.ma_truyen)
-        self._tra_loi(kn, ma, KetQua(True, du_lieu={
-            "transfer_id": ma_truyen, "file_id": file_id, "ten_tep": dong["ten_goc"],
-            "kich_thuoc": dong["kich_thuoc"], "sha256": dong["sha256"]}))
+            return tu_choi("STORAGE_ERROR", "Máy chủ không đọc được tệp này trên đĩa")
+        ma_truyen = uuid.uuid4()
+        self._tra_loi(kn, ma, "FILE_DOWNLOAD_REQUEST", KetQua(True, du_lieu={"message": "Bắt đầu gửi tệp"}))
+        kn.gui(_tin_push("FILE_DOWNLOAD_START", {
+            "transferId": ma_truyen.hex, "fileId": file_id, "fileName": dong["ten_goc"],
+            "fileSize": dong["kich_thuoc"], "sha256": dong["sha256"]}))
         viec = asyncio.create_task(self._day_tep(kn, ma_truyen, f))
         kn.viec_tai.add(viec)
         viec.add_done_callback(kn.viec_tai.discard)
@@ -301,10 +306,13 @@ class MayChu:
 
     async def _day_tep(self, kn, ma_truyen, f) -> None:
         try:
-            offset = 0
+            so_manh = 0
             while du_lieu := await self._dia(f.read, gt.KICH_THUOC_MANH):
-                await kn.gui_manh(gt.khung_manh(ma_truyen, offset, du_lieu))
-                offset += len(du_lieu)
+                await kn.gui_manh(gt.khung_manh(ma_truyen, so_manh, du_lieu))
+                so_manh += 1
+            # Xếp vào hàng mảnh chứ không phải hàng tin, để không vượt lên trước mảnh cuối.
+            await kn.gui_manh(gt.khung_json(_tin_push(
+                "FILE_DOWNLOAD_END", {"transferId": ma_truyen.hex, "totalChunks": so_manh})))
         except OSError:
             log.exception("Lỗi đọc tệp khi đang gửi")
             kn.dong()
@@ -312,18 +320,29 @@ class MayChu:
             f.close()
 
 
+def _tin_push(action: str, du_lieu: dict) -> dict:
+    return {"messageId": uuid.uuid4().hex, "type": "push", "action": action, "ok": True, "data": du_lieu}
+
+
+def _guid(dl: dict, ten: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(dl.get(ten))
+    except (ValueError, TypeError, AttributeError):
+        raise LoiTep("INVALID_ID", f"{ten} phải là GUID") from None
+
+
 def main() -> None:
     for luong in (sys.stdout, sys.stderr):
         luong.reconfigure(encoding="utf-8")     # console Windows mặc định không phải UTF-8
     p = argparse.ArgumentParser(description="Máy chủ phòng khám tai mũi họng")
     p.add_argument("--dia-chi", default="0.0.0.0")
-    p.add_argument("--cong", type=int, default=9000)
+    p.add_argument("--cong", type=int, default=5000)
     p.add_argument("--dsn", default=os.environ.get("PHONGKHAM_DSN"))
     p.add_argument("--nghiep-vu", default="nghiep_vu", help="tên module phần B")
     p.add_argument("--thu-muc-tep", default="uploads")
     p.add_argument("--im-lang-toi-da", type=float, default=15.0)
     p.add_argument("--tre-tra-loi", type=float, default=0.0,
-                   help="demo D5: giữ câu trả lời DANG_KY thêm N giây sau khi đã commit, để kịp ngắt mạng")
+                   help="demo D5: giữ câu trả lời REGISTER_PATIENT thêm N giây sau khi đã commit, để kịp ngắt mạng")
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if not a.dsn:

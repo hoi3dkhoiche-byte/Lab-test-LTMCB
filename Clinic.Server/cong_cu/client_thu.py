@@ -1,10 +1,10 @@
-"""Client thử bằng dòng lệnh, và là mẫu tham khảo cho client C#.
+"""Client thử bằng dòng lệnh, nói đúng Clinic.Protocol như client C#.
 
-    python cong_cu/client_thu.py tiep_nhan            # mở phiên tương tác
-    > DANG_KY {"ho_ten": "Nguyễn Văn A", "co_hen": true}
-    > x10 DANG_KY {"ho_ten": "Bệnh nhân"}             # 10 lệnh, 10 mã khác nhau
-    > GUI_ANH duong/dan/anh.jpg                       # phong2, phong3
-    > TAI_ANH <file_id>                               # lưu vào thư mục hiện tại
+    python cong_cu/client_thu.py RECEPTION            # RECEPTION, ROOM1, ROOM2, ROOM3, PHARMACY
+    > REGISTER_PATIENT {"fullName": "Nguyễn Văn A", "registrationType": "APPOINTMENT"}
+    > x10 REGISTER_PATIENT {"fullName": "Bệnh nhân"}  # 10 lệnh, 10 khóa khác nhau
+    > UPLOAD duong/dan/anh.jpg                        # ROOM2, ROOM3
+    > DOWNLOAD <fileId>                               # lưu vào thư mục hiện tại
 """
 import argparse
 import asyncio
@@ -19,9 +19,9 @@ import giao_thuc as gt  # noqa: E402
 
 
 class BiTuChoi(Exception):
-    def __init__(self, loi):
-        super().__init__(f"{loi['code']}: {loi['message']}")
-        self.ma_loi = loi["code"]
+    def __init__(self, tin):
+        super().__init__(f"{tin['errorCode']}: {tin['errorMessage']}")
+        self.ma_loi = tin["errorCode"]
 
 
 class Client:
@@ -29,78 +29,92 @@ class Client:
         self.may, self.cong, self.vai_tro = may, cong, vai_tro
         self.khi_co_hang_cho = khi_co_hang_cho
         self.hang_cho = None
-        self._cho = {}          # request_id -> Future
-        self._tai = {}          # transfer_id -> asyncio.Queue
+        self._cho = {}          # correlationId -> Future
+        self._cho_tai = {}      # fileId -> Future
+        self._tai = {}          # transferId -> [thông tin, bytearray, Future]
         self._writer = None
         self._viec = []
+        self._dang_noi = None
 
     async def noi(self):
         reader, self._writer = await asyncio.open_connection(self.may, self.cong)
         self._viec = [asyncio.create_task(self._doc(reader)), asyncio.create_task(self._ping())]
-        self.hang_cho = await self.goi("HELLO", {"vai_tro": self.vai_tro, "phien_ban": gt.PHIEN_BAN})
+        await self.goi("AUTH_STATION", {"role": self.vai_tro, "stationId": "thu"})
+        self.hang_cho = await self.goi("SYNC_STATE")
 
     def dong(self):
         for v in self._viec:
             v.cancel()
         if self._writer:
             self._writer.transport.abort()
-        for f in self._cho.values():
+        for f in [*self._cho.values(), *self._cho_tai.values(), *(t[2] for t in self._tai.values())]:
             if not f.done():
                 f.set_exception(ConnectionError("Mất kết nối"))
                 f.exception()       # đánh dấu đã xem, tránh cảnh báo thừa
         self._cho.clear()
-        for q in self._tai.values():
-            q.put_nowait(None)
+        self._cho_tai.clear()
+        self._tai.clear()
 
     async def _doc(self, reader):
         try:
             while True:
                 loai, payload = await gt.doc_khung(reader)
                 if loai == gt.LOAI_MANH:
-                    ma, offset, dl = gt.tach_manh(payload)
-                    self._tai[ma].put_nowait((offset, dl))
-                    continue
-                tin = json.loads(payload)
-                if tin["kind"] == "event":
-                    self.hang_cho = tin["data"]
-                    if self.khi_co_hang_cho:
-                        self.khi_co_hang_cho(tin["data"])
-                    continue
-                # Tạo hàng đợi ngay tại đây: mảnh tệp có thể đến liền sau câu trả lời.
-                if tin["ok"] and "ten_tep" in tin["data"]:
-                    self._tai[tin["data"]["transfer_id"]] = asyncio.Queue()
-                f = self._cho.pop(tin["id"], None)
-                if f and not f.done():
-                    f.set_result(tin)
+                    ma, chi_so, dl = gt.tach_manh(payload)
+                    _, ra, _ = self._tai[ma]
+                    if chi_so * gt.KICH_THUOC_MANH != len(ra):
+                        raise gt.LoiGiaoThuc("Mảnh đến sai thứ tự")
+                    ra += dl
+                elif loai == gt.LOAI_JSON:
+                    self._nhan_tin(json.loads(payload))
         except (asyncio.IncompleteReadError, OSError):
             self.dong()
+
+    def _nhan_tin(self, tin):
+        dl = tin.get("data")
+        if tin["type"] == "response":
+            f = self._cho.pop(tin["correlationId"], None)
+            if f and not f.done():
+                f.set_result(tin)
+        elif tin["action"] == "PUSH_STATE_UPDATED":
+            self.hang_cho = dl
+            if self.khi_co_hang_cho:
+                self.khi_co_hang_cho(dl)
+        elif tin["action"] == "FILE_DOWNLOAD_START":
+            self._tai[uuid.UUID(dl["transferId"])] = [dl, bytearray(), self._cho_tai.pop(dl["fileId"])]
+        elif tin["action"] == "FILE_DOWNLOAD_END":
+            dau, ra, f = self._tai.pop(uuid.UUID(dl["transferId"]))
+            f.set_result((dau, bytes(ra)))
 
     async def _ping(self):
         while True:
             await asyncio.sleep(5)
-            self.gui("PING", {}, str(uuid.uuid4()))
+            self._writer.write(gt.dong_khung(gt.LOAI_PING, b""))
 
-    def gui(self, lenh, du_lieu, ma):
-        self._writer.write(gt.khung_json({"kind": "req", "id": ma, "cmd": lenh, "data": du_lieu}))
+    def gui(self, lenh, du_lieu, khoa=None):
+        ma = uuid.uuid4().hex
+        self._writer.write(gt.khung_json({
+            "messageId": ma, "correlationId": ma, "idempotencyKey": khoa,
+            "type": "request", "action": lenh, "ok": True, "data": du_lieu}))
+        return ma
 
-    async def goi(self, lenh, du_lieu=None, ma=None, cho_toi_da=10):
+    async def goi(self, lenh, du_lieu=None, khoa=None, cho_toi_da=10):
         """Gửi một lần, không tự gửi lại."""
         if self._writer is None or self._writer.is_closing():
             raise ConnectionError("Chưa kết nối")
-        ma = ma or str(uuid.uuid4())
+        ma = self.gui(lenh, du_lieu or {}, khoa)
         f = self._cho[ma] = asyncio.get_running_loop().create_future()
-        self.gui(lenh, du_lieu or {}, ma)
         tin = await asyncio.wait_for(f, cho_toi_da)
         if not tin["ok"]:
-            raise BiTuChoi(tin["error"])
+            raise BiTuChoi(tin)
         return tin["data"]
 
-    async def goi_chac_chan(self, lenh, du_lieu=None, ma=None):
-        """Gửi lại tới khi có câu trả lời. request_id tạo MỘT lần, trước vòng lặp."""
-        ma = ma or str(uuid.uuid4())
+    async def goi_chac_chan(self, lenh, du_lieu=None, khoa=None):
+        """Gửi lại tới khi có câu trả lời. Khóa tạo MỘT lần, trước vòng lặp."""
+        khoa = khoa or uuid.uuid4().hex
         while True:
             try:
-                return await self.goi(lenh, du_lieu, ma)
+                return await self.goi(lenh, du_lieu, khoa)
             except (OSError, asyncio.TimeoutError):
                 await asyncio.sleep(0.3)
                 await self.noi_lai()
@@ -108,7 +122,7 @@ class Client:
     async def noi_lai(self):
         if self._writer is not None and not self._writer.is_closing():
             return
-        if getattr(self, "_dang_noi", None) is None:
+        if self._dang_noi is None:
             self._dang_noi = asyncio.create_task(self._noi_toi_khi_duoc())
             self._dang_noi.add_done_callback(lambda _: setattr(self, "_dang_noi", None))
         await self._dang_noi
@@ -122,36 +136,29 @@ class Client:
                 await asyncio.sleep(0.3)
 
     async def gui_anh(self, ten, noi_dung: bytes):
-        dau = await self.goi("GUI_ANH_BAT_DAU", {
-            "ten_tep": ten, "kich_thuoc": len(noi_dung), "sha256": hashlib.sha256(noi_dung).hexdigest()})
-        n = dau["kich_thuoc_manh"]
-        for i in range(0, len(noi_dung), n):
-            self._writer.write(gt.khung_manh(dau["transfer_id"], i, noi_dung[i:i + n]))
+        ma = uuid.uuid4()
+        await self.goi("FILE_UPLOAD_START", {
+            "transferId": ma.hex, "fileName": ten, "fileSize": len(noi_dung),
+            "sha256": hashlib.sha256(noi_dung).hexdigest()})
+        manh = range(0, len(noi_dung), gt.KICH_THUOC_MANH)
+        for i, dau in enumerate(manh):
+            self._writer.write(gt.khung_manh(ma, i, noi_dung[dau:dau + gt.KICH_THUOC_MANH]))
             await self._writer.drain()
-        return await self.goi("GUI_ANH_KET_THUC", {"transfer_id": dau["transfer_id"]})
+        return await self.goi("FILE_UPLOAD_END", {"transferId": ma.hex, "totalChunks": len(manh)})
 
     async def tai_anh(self, file_id):
-        dau = await self.goi("TAI_ANH", {"file_id": file_id})
-        q, ra = self._tai[dau["transfer_id"]], bytearray()
-        while len(ra) < dau["kich_thuoc"]:
-            manh = await q.get()
-            if manh is None:
-                raise ConnectionError("Mất kết nối khi đang tải")
-            offset, dl = manh
-            if offset != len(ra):
-                raise gt.LoiGiaoThuc("Mảnh đến sai thứ tự")
-            ra += dl
-        del self._tai[dau["transfer_id"]]
+        f = self._cho_tai[file_id] = asyncio.get_running_loop().create_future()
+        await self.goi("FILE_DOWNLOAD_REQUEST", {"fileId": file_id})
+        dau, ra = await f
         if hashlib.sha256(ra).hexdigest() != dau["sha256"]:
             raise gt.LoiGiaoThuc("Mã băm không khớp")
-        return dau["ten_tep"], bytes(ra)
+        return dau["fileName"], ra
 
 
 def in_hang_cho(dl):
-    print(f"\n--- hàng chờ (phiên bản {dl['phien_ban']}) ---")
-    for ten, ds in dl["hang_cho"].items():
-        if ds:
-            print(f"  {ten:14}", ", ".join(x.get("so_thu_tu", "?") for x in ds))
+    print("\n--- hàng chờ ---")
+    for ten in ("room1Queue", "room2Queue", "room3Queue", "pharmacyQueue"):
+        print(f"  {ten:14}", ", ".join(f"{x['queueNumber']}({x['status']})" for x in dl[ten]))
 
 
 async def tuong_tac(a):
@@ -168,17 +175,16 @@ async def tuong_tac(a):
             lan = int(dau[1:])
         lenh, _, con_lai = dong.partition(" ")
         try:
-            if lenh == "GUI_ANH":
+            if lenh == "UPLOAD":
                 tep = Path(con_lai)
                 print(await c.gui_anh(tep.name, tep.read_bytes()))
-            elif lenh == "TAI_ANH":
+            elif lenh == "DOWNLOAD":
                 ten, nd = await c.tai_anh(con_lai)
                 Path(f"tai_ve_{Path(ten).name}").write_bytes(nd)
                 print(f"Đã lưu tai_ve_{Path(ten).name}, SHA-256 {hashlib.sha256(nd).hexdigest()}")
             else:
                 dl = json.loads(con_lai or "{}")
-                kq = await asyncio.gather(*(c.goi_chac_chan(lenh, dl) for _ in range(lan)))
-                for x in kq:
+                for x in await asyncio.gather(*(c.goi_chac_chan(lenh, dl) for _ in range(lan))):
                     print(json.dumps(x, ensure_ascii=False))
         except (BiTuChoi, OSError, ValueError, gt.LoiGiaoThuc) as e:
             print("LỖI:", e)
@@ -190,7 +196,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("vai_tro")
     p.add_argument("--may", default="127.0.0.1")
-    p.add_argument("--cong", type=int, default=9000)
+    p.add_argument("--cong", type=int, default=5000)
     try:
         asyncio.run(tuong_tac(p.parse_args()))
     except (KeyboardInterrupt, EOFError):

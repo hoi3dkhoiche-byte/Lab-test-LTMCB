@@ -12,7 +12,7 @@ Cần Python 3.10 trở lên. Nếu dùng Anaconda, `python3` có thể là bả
 | `nghiep_vu_gia.py` | A | Bản giả của phần B, chỉ để thử |
 | `nghiep_vu.py` | **B, chưa có** | Phần của Dũng, theo `hop_dong.py` |
 
-`GIAO_THUC.md` là tài liệu cho nhóm client.
+Giao thức dùng chung với client: `Clinic.Protocol/PROTOCOL.md`. Cổng mặc định **5000**.
 
 ## Chạy thử (macOS/Linux)
 
@@ -30,7 +30,7 @@ PHONGKHAM_DSN=postgresql://postgres@127.0.0.1:55432/postgres .venv/bin/python ma
 Cửa sổ khác nữa:
 
 ```bash
-.venv/bin/python cong_cu/client_thu.py tiep_nhan
+.venv/bin/python cong_cu/client_thu.py RECEPTION
 ```
 
 ## Chạy trên máy Windows khi demo
@@ -38,7 +38,7 @@ Cửa sổ khác nữa:
 1. Cài PostgreSQL, tạo CSDL `phongkham`.
 2. `py -m venv .venv`, rồi `.venv\Scripts\pip install -r requirements.txt`.
 3. PowerShell: `$env:PHONGKHAM_DSN = "postgresql://postgres:MAT_KHAU@127.0.0.1/phongkham"`
-4. `.venv\Scripts\python may_chu.py`, và cho phép cổng 9000 qua Windows Firewall.
+4. `.venv\Scripts\python may_chu.py`, và cho phép cổng 5000 qua Windows Firewall.
 
 ## Kiểm thử
 
@@ -50,3 +50,8 @@ Cửa sổ khác nữa:
 
 - **D5, phần ngắt mạng:** chạy server với `--tre-tra-loi 5`. Server commit xong giữ câu trả lời 5 giây, đủ để rút mạng.
 - **D6, so mã băm trên Windows:** `Get-FileHash uploads\<file_id>.jpg`. Mã mặc định là SHA-256.
+
+## Sự cố thường gặp
+
+- **Cổng 5000 đang bận trên macOS:** tắt AirPlay Receiver trong System Settings, hoặc chạy server với `--cong 5001` và đổi cổng ở màn hình mở đầu của client.
+- **Lỗi thiếu cột hoặc bảng sau khi đổi code:** CSDL tạm còn cấu trúc cũ. Tắt server và PostgreSQL tạm, xóa thư mục `.pg_tam` rồi bật lại. Mọi dữ liệu thử sẽ mất.
