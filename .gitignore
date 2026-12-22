@@ -4,3 +4,7 @@ bin/
 obj/
 PhongKhamTMH.Client/
 PhongKhamTMH.sln
+.venv/
+__pycache__/
+.pytest_cache/
+Clinic.Server/du_lieu/
