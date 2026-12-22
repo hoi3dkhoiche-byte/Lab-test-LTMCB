@@ -30,7 +30,7 @@ def bat(thu_muc: Path, cong: int) -> subprocess.Popen:
 if __name__ == "__main__":
     cong = int(sys.argv[1]) if len(sys.argv) > 1 else 55432
     pg = bat(GOC / ".pg_tam", cong)
-    print(f"PHONGKHAM_DSN={tao_dsn(cong)}", flush=True)
+    print(f"CLINIC_DB={tao_dsn(cong)}", flush=True)
     try:
         sys.exit(pg.wait())
     except KeyboardInterrupt:

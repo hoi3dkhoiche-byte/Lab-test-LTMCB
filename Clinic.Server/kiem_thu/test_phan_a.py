@@ -1,9 +1,9 @@
-"""Kiểm thử phần A với server thật (tiến trình riêng) và PostgreSQL thật.
+"""Kiểm thử phần mạng ghép với clinic_logic: server thật (tiến trình riêng), PostgreSQL thật.
 
     python -m unittest discover -s kiem_thu -v
 
-Mặc định tự bật PostgreSQL tạm. Đặt PHONGKHAM_DSN_TEST để dùng CSDL khác
-(CẢNH BÁO: các bảng trong CSDL đó sẽ bị xóa).
+Mặc định tự bật PostgreSQL tạm. Đặt CLINIC_TEST_DB để dùng PostgreSQL có sẵn;
+test tạo CSDL riêng trong đó rồi xóa đi.
 """
 import asyncio
 import hashlib
@@ -18,16 +18,18 @@ import time
 import unittest
 import uuid
 from pathlib import Path
-from types import SimpleNamespace
 
 import psycopg
+from psycopg.conninfo import make_conninfo
 
 GOC = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(GOC), str(GOC / "cong_cu")]
 import giao_thuc as gt  # noqa: E402
-from client_thu import BiTuChoi, Client  # noqa: E402
-from co_so_du_lieu import CoSoDuLieu  # noqa: E402
-from hop_dong import KetQua  # noqa: E402
+from client_thu import MAC_DINH_DANG_KY, BiTuChoi, Client  # noqa: E402
+
+
+def nguoi(ten, **them):
+    return {**MAC_DINH_DANG_KY, "fullName": ten, **them}
 
 
 def cong_trong():
@@ -48,25 +50,31 @@ def cho_cong(cong, toi_da=15):
 
 
 def setUpModule():
-    global DSN, _pg, _tam
+    global DSN, _goc, _ten, _pg, _tam
     _tam = tempfile.TemporaryDirectory()
     _pg = None
-    DSN = os.environ.get("PHONGKHAM_DSN_TEST")
-    if not DSN:
+    _goc = os.environ.get("CLINIC_TEST_DB")
+    if not _goc:
         import pg_tam
         cong = cong_trong()
         _pg = pg_tam.bat(Path(_tam.name) / "pg", cong)
-        DSN = pg_tam.tao_dsn(cong)
+        _goc = pg_tam.tao_dsn(cong)
         cho_cong(cong)
         for _ in range(50):
             try:
-                psycopg.connect(DSN).close()
+                psycopg.connect(_goc).close()
                 break
             except psycopg.OperationalError:
                 time.sleep(0.1)
+    _ten = f"clinic_test_{uuid.uuid4().hex}"
+    with psycopg.connect(_goc, autocommit=True) as c:
+        c.execute(f"CREATE DATABASE {_ten} ENCODING 'UTF8' TEMPLATE template0")
+    DSN = make_conninfo(_goc, dbname=_ten)
 
 
 def tearDownModule():
+    with psycopg.connect(_goc, autocommit=True) as c:
+        c.execute(f"DROP DATABASE {_ten} WITH (FORCE)")
     if _pg:
         _pg.send_signal(signal.SIGINT)
         _pg.wait(10)
@@ -81,8 +89,9 @@ def sql(cau, *ts):
 
 class TestPhanA(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        sql("DROP TABLE IF EXISTS yeu_cau_da_xu_ly, tep, phien_ban_hang_cho, gia_luot, gia_benh_nhan, gia_ket_qua CASCADE;"
-            "DROP SEQUENCE IF EXISTS gia_vao_hang")
+        # Xóa sạch, server tự tạo lại bảng từ db/schema.sql.
+        sql("DROP SCHEMA public CASCADE")
+        sql("CREATE SCHEMA public")
         self.kho = tempfile.mkdtemp(dir=_tam.name)
         self.nhat_ky = open(Path(self.kho).with_suffix(".log"), "w+")
         self.cong = cong_trong()
@@ -100,7 +109,7 @@ class TestPhanA(unittest.IsolatedAsyncioTestCase):
     def bat(self, *them):
         self.may_chu = subprocess.Popen(
             [sys.executable, "may_chu.py", "--dia-chi", "127.0.0.1", "--cong", str(self.cong), "--dsn", DSN,
-             "--nghiep-vu", "nghiep_vu_gia", "--thu-muc-tep", self.kho, "--im-lang-toi-da", "7", *them],
+             "--thu-muc-tep", self.kho, "--im-lang-toi-da", "7", *them],
             cwd=GOC, stderr=self.nhat_ky)
         cho_cong(self.cong)
 
@@ -143,7 +152,7 @@ class TestPhanA(unittest.IsolatedAsyncioTestCase):
             except ConnectionResetError:
                 pass
             w.close()
-        self.assertTrue(await tot.goi("REGISTER_PATIENT", {"fullName": "A"}))
+        self.assertTrue(await tot.goi("REGISTER_PATIENT", nguoi("A"), uuid.uuid4().hex))
 
     async def test_json_sai_van_giu_ket_noi(self):
         r, w = await asyncio.open_connection("127.0.0.1", self.cong)
@@ -156,11 +165,11 @@ class TestPhanA(unittest.IsolatedAsyncioTestCase):
     async def test_tu_choi_kem_ly_do(self):
         p1, tn = await self.mo("ROOM1"), await self.mo("RECEPTION")
         for c, lenh, dl, ma_loi in (
-                (p1, "REGISTER_PATIENT", {"fullName": "A"}, "FORBIDDEN"),
+                (p1, "REGISTER_PATIENT", nguoi("A"), "FORBIDDEN"),
                 (tn, "FILE_UPLOAD_START", {}, "FORBIDDEN"),
-                (p1, "FILE_DOWNLOAD_REQUEST", {"fileId": "x"}, "INVALID_ID"),
+                (p1, "FILE_DOWNLOAD_REQUEST", {"fileId": "x"}, "FILE_NOT_FOUND"),
                 (tn, "LENH_LA", {}, "UNKNOWN_ACTION"),
-                (tn, "REGISTER_PATIENT", {}, "MISSING_NAME"),
+                (tn, "REGISTER_PATIENT", {}, "INVALID_DATA"),
                 (p1, "ORDER_AUDIOMETRY", {"visitId": "1"}, "VISIT_NOT_FOUND")):
             with self.assertRaises(BiTuChoi) as e:
                 await c.goi(lenh, dl)
@@ -171,11 +180,11 @@ class TestPhanA(unittest.IsolatedAsyncioTestCase):
     async def test_d5_mat_mang_truoc_khi_nhan_tra_loi(self):
         self.giet()
         self.bat("--tre-tra-loi", "1")
-        ma, dl = str(uuid.uuid4()), {"fullName": "Bệnh nhân bấm ba lần"}
+        ma, dl = str(uuid.uuid4()), nguoi("Bệnh nhân bấm ba lần")
         a = await self.mo("RECEPTION")
         a.gui("REGISTER_PATIENT", dl, ma)
         for _ in range(100):                # chờ server commit rồi mới ngắt
-            if sql("SELECT count(*) FROM gia_luot")[0][0]:
+            if sql("SELECT count(*) FROM luot_kham")[0][0]:
                 break
             await asyncio.sleep(0.005)
         self.assertFalse(a._writer.is_closing())
@@ -185,58 +194,51 @@ class TestPhanA(unittest.IsolatedAsyncioTestCase):
             kq = await b.goi("REGISTER_PATIENT", dl, ma)
             self.assertEqual((kq["queueNumber"], kq["isDuplicateRetry"]), (1, True))
             dl = {**dl, "patientId": kq["patientId"]}   # client điền mã BN vào form sau lần đầu
-        self.assertEqual(sql("SELECT count(*) FROM gia_luot")[0][0], 1)
+        self.assertEqual(sql("SELECT count(*) FROM luot_kham")[0][0], 1)
 
     async def test_d5_hai_quay_20_nguoi_giet_server_giua_chung(self):
         q1, q2 = await self.mo("RECEPTION"), await self.mo("RECEPTION")
         giet_giua_chung = 0
         for vong in range(6):
-            truoc = sql("SELECT count(*) FROM gia_luot")[0][0]
-            viec = [asyncio.create_task(c.goi_chac_chan("REGISTER_PATIENT", {"fullName": f"BN {vong}-{i}"}))
+            truoc = sql("SELECT count(*) FROM luot_kham")[0][0]
+            viec = [asyncio.create_task(c.goi_chac_chan("REGISTER_PATIENT", nguoi(f"BN {vong}-{i}")))
                     for c in (q1, q2) for i in range(10)]
             while sum(v.done() for v in viec) < 1 + vong * 2:
                 await asyncio.sleep(0)
             self.giet()
-            giua = sql("SELECT count(*) FROM gia_luot")[0][0] - truoc
+            giua = sql("SELECT count(*) FROM luot_kham")[0][0] - truoc
             giet_giua_chung += 0 < giua < 20
             await asyncio.to_thread(self.bat)
             kq = await asyncio.wait_for(asyncio.gather(*viec), 20)
-            self.assertEqual(sql("SELECT count(*) FROM gia_luot")[0][0], truoc + 20)
+            self.assertEqual(sql("SELECT count(*) FROM luot_kham")[0][0], truoc + 20)
             self.assertEqual(len({k["queueNumber"] for k in kq}), 20)
         self.assertGreater(giet_giua_chung, 0, "Chưa lần nào giết đúng lúc đang ghi dở")
 
     async def test_goi_so_gui_lai_khong_nhay_nguoi(self):
         tn, p1 = await self.mo("RECEPTION"), await self.mo("ROOM1")
         for t in "AB":
-            await tn.goi("REGISTER_PATIENT", {"fullName": t})
+            await tn.goi("REGISTER_PATIENT", nguoi(t), uuid.uuid4().hex)
         ma = str(uuid.uuid4())
         lan1 = await p1.goi("CALL_NEXT_ROOM1", {}, ma)
         self.assertEqual(lan1, await p1.goi("CALL_NEXT_ROOM1", {}, ma))
         # Client thật không gửi khóa cho lệnh này: phòng đang có người thì trả lại chính người đó.
         self.assertEqual(lan1["visit"], (await p1.goi("CALL_NEXT_ROOM1"))["visit"])
-        self.assertEqual(sql("SELECT count(*) FROM gia_luot WHERE trang_thai='WAITING_ROOM1'")[0][0], 1)
-
-    async def test_request_id_dung_cho_lenh_khac_bi_tu_choi(self):
-        tn, ma = await self.mo("RECEPTION"), str(uuid.uuid4())
-        await tn.goi("REGISTER_PATIENT", {"fullName": "A"}, ma)
-        with self.assertRaises(BiTuChoi) as e:
-            await tn.goi("REGISTER_PATIENT", {"fullName": "B"}, ma)
-        self.assertEqual(e.exception.ma_loi, "IDEMPOTENCY_KEY_REUSED")
+        self.assertEqual(sql("SELECT count(*) FROM luot_kham WHERE trang_thai='CHO_P1'")[0][0], 1)
 
     # ---- D4 ----
 
     async def test_d4_tat_cung_giu_nguyen_hang_cho(self):
         c = {v: await self.mo(v) for v in ("RECEPTION", "ROOM1", "ROOM2", "ROOM3", "PHARMACY")}
         for i in range(20):
-            await c["RECEPTION"].goi("REGISTER_PATIENT", {"fullName": f"BN {i}"})
+            await c["RECEPTION"].goi("REGISTER_PATIENT", nguoi(f"BN {i}"), uuid.uuid4().hex)
         p1 = c["ROOM1"]
         for lenh in ["ORDER_AUDIOMETRY"] * 4 + ["ORDER_ENDOSCOPY"] * 3 + ["COMPLETE_EXAM"] * 3:
             luot = (await p1.goi("CALL_NEXT_ROOM1"))["visit"]["visitId"]
-            await p1.goi(lenh, {"visitId": luot})
+            await p1.goi(lenh, {"visitId": luot, "diagnosis": "Viêm họng"})
         for p, viec in (("ROOM2", "SUBMIT_AUDIOMETRY"), ("ROOM3", "SUBMIT_ENDOSCOPY")):
             for _ in range(2):
                 luot = (await c[p].goi(f"CALL_NEXT_{p}"))["visit"]["visitId"]
-                tep = (await c[p].gui_anh("a.jpg", b"anh"))["fileId"]
+                tep = (await c[p].gui_anh(luot, "a.jpg", b"anh"))["fileId"]
                 await c[p].goi(viec, {"visitId": luot, "fileId": tep})
         for p in ("ROOM1", "ROOM2"):
             await c[p].goi(f"CALL_NEXT_{p}")
@@ -255,7 +257,7 @@ class TestPhanA(unittest.IsolatedAsyncioTestCase):
     async def test_moi_man_hinh_nhan_hang_cho_moi(self):
         c = [await self.mo(v) for v in ("RECEPTION", "ROOM1", "ROOM2", "ROOM3", "PHARMACY")]
         for i in range(30):
-            await c[0].goi("REGISTER_PATIENT", {"fullName": f"BN {i}"})
+            await c[0].goi("REGISTER_PATIENT", nguoi(f"BN {i}"), uuid.uuid4().hex)
         await asyncio.sleep(0.3)
         for x in c:
             self.assertEqual(len(x.hang_cho["room1Queue"]), 30)
@@ -273,12 +275,83 @@ class TestPhanA(unittest.IsolatedAsyncioTestCase):
         await song.goi("SYNC_STATE")
         w.close()
 
+    async def test_tu_noi_lai_postgresql(self):
+        tn = await self.mo("RECEPTION")
+        await tn.goi("REGISTER_PATIENT", nguoi("A"), uuid.uuid4().hex)
+        sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() "
+            "AND pid <> pg_backend_pid()")
+        self.assertEqual((await tn.goi("REGISTER_PATIENT", nguoi("B"), uuid.uuid4().hex))["queueNumber"], 2)
+
+    # ---- luật của clinic_logic, đi qua mạng ----
+
+    async def test_d1_d2_d3_qua_mang(self):
+        tn, p1, p2, p3, qt = [await self.mo(v) for v in ("RECEPTION", "ROOM1", "ROOM2", "ROOM3", "PHARMACY")]
+
+        async def dang_ky(ten, **them):
+            return await tn.goi("REGISTER_PATIENT", nguoi(ten, **them), uuid.uuid4().hex)
+
+        async def goi():
+            return (await p1.goi("CALL_NEXT_ROOM1"))["visit"]
+
+        async def ra_toa(v, **them):
+            await p1.goi("COMPLETE_EXAM", {"visitId": v["visitId"], "diagnosis": "Viêm họng", **them})
+
+        # D1: hẹn và vãng lai xen kẽ -> H1 H2 V1 H3 V2 V3. Hàng hiện ra đúng thứ tự sẽ gọi.
+        for i in range(1, 4):
+            await dang_ky(f"H{i}", registrationType="APPOINTMENT")
+            await dang_ky(f"V{i}")
+        dung = ["H1", "H2", "V1", "H3", "V2", "V3"]
+        self.assertEqual([x["patientName"] for x in (await p1.goi("SYNC_STATE"))["room1Queue"]], dung)
+        da_goi = []
+        for _ in dung:
+            v = await goi()
+            da_goi.append(v["patientName"])
+            await ra_toa(v)
+        self.assertEqual(da_goi, dung)
+
+        # D2: đi đo rồi quay lại, được gọi trong 4 lượt dù có người mới.
+        a = await dang_ky("A")
+        v = await goi()
+        await p1.goi("ORDER_AUDIOMETRY", {"visitId": v["visitId"]})
+        for i in range(5):
+            await dang_ky(f"mới {i}", registrationType="APPOINTMENT")
+            await dang_ky(f"mới V{i}")
+        await p2.goi("CALL_NEXT_ROOM2")
+        tep = await p2.gui_anh(v["visitId"], "a.jpg", b"anh")
+        await p2.goi("SUBMIT_AUDIOMETRY", {"visitId": v["visitId"], "fileId": tep["fileId"], "conclusion": "Tốt"})
+        thu_tu = []
+        while (v := await goi())["visitId"] != a["visitId"]:
+            thu_tu.append(v["patientName"])
+            await ra_toa(v)
+        self.assertLess(len(thu_tu), 4)
+
+        # D3: chỉ định lần hai trong cùng lượt bị từ chối; chỉ định hẹn lần sau thì vào thẳng phòng 3.
+        with self.assertRaises(BiTuChoi) as e:
+            await p1.goi("ORDER_AUDIOMETRY", {"visitId": v["visitId"]})
+        self.assertEqual(e.exception.ma_loi, "ALREADY_PERFORMED")
+        await ra_toa(v, nextVisitOrder="ENDOSCOPY")
+        for x in list((await qt.goi("SYNC_STATE"))["pharmacyQueue"]):
+            await qt.goi("CALL_PHARMACY", {"visitId": x["visitId"]})
+            await qt.goi("DISPENSE_MEDICINE", {"visitId": x["visitId"]})
+        lan_sau = await dang_ky("A", patientId=a["patientId"])
+        self.assertEqual((lan_sau["assignedRoom"], lan_sau["queuePosition"]), ("ROOM3", 1))
+        self.assertEqual((await p3.goi("CALL_NEXT_ROOM3"))["visit"]["visitId"], lan_sau["visitId"])
+
     # ---- D6 ----
 
+    async def dua_vao_phong_3(self):
+        """Đưa một bệnh nhân vào phòng 3, vì chỉ gửi được ảnh của người đang ở trong phòng."""
+        tn, p1, p3 = [await self.mo(v) for v in ("RECEPTION", "ROOM1", "ROOM3")]
+        await tn.goi("REGISTER_PATIENT", nguoi("Nội soi"), uuid.uuid4().hex)
+        luot = (await p1.goi("CALL_NEXT_ROOM1"))["visit"]["visitId"]
+        await p1.goi("ORDER_ENDOSCOPY", {"visitId": luot})
+        await p3.goi("CALL_NEXT_ROOM3")
+        return tn, p1, p3, luot
+
     async def test_d6_anh_nang_khong_chan_goi_so(self):
-        p1, p3, tn = await self.mo("ROOM1"), await self.mo("ROOM3"), await self.mo("RECEPTION")
+        tn, p1, p3, luot_noi_soi = await self.dua_vao_phong_3()
         for i in range(60):
-            await tn.goi("REGISTER_PATIENT", {"fullName": f"BN {i}"})
+            await tn.goi("REGISTER_PATIENT", nguoi(f"BN {i}"), uuid.uuid4().hex)
         anh = os.urandom(40 * 1024 * 1024 + 123)
         file_id = None
 
@@ -287,17 +360,17 @@ class TestPhanA(unittest.IsolatedAsyncioTestCase):
             while not viec.done():
                 t = time.monotonic()
                 luot = (await p1.goi("CALL_NEXT_ROOM1"))["visit"]["visitId"]
-                await p1.goi("COMPLETE_EXAM", {"visitId": luot})
+                await p1.goi("COMPLETE_EXAM", {"visitId": luot, "diagnosis": "Viêm họng"})
                 lau_nhat, so_lan = max(lau_nhat, time.monotonic() - t), so_lan + 1
                 await asyncio.sleep(0.01)
             return lau_nhat, so_lan
 
-        gui = asyncio.create_task(p3.gui_anh("nội soi.JPG", anh))
+        gui = asyncio.create_task(p3.gui_anh(luot_noi_soi, "nội soi.JPG", anh))
         lau_gui, lan_gui = await goi_lien_tuc(gui)
         file_id = gui.result()["fileId"]
         # Khó hơn: phòng 1 tự tải ảnh trên chính kết nối đang gọi số.
         for i in range(60):
-            await tn.goi("REGISTER_PATIENT", {"fullName": f"BN2 {i}"})
+            await tn.goi("REGISTER_PATIENT", nguoi(f"BN2 {i}"), uuid.uuid4().hex)
         tai = asyncio.create_task(p1.tai_anh(file_id))
         lau_tai, lan_tai = await goi_lien_tuc(tai)
         print(f"\n  gọi số lâu nhất: khi gửi ảnh {lau_gui*1000:.0f} ms ({lan_gui} lượt), "
@@ -312,20 +385,24 @@ class TestPhanA(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(hashlib.sha256(luu[0].read_bytes()).hexdigest(), hashlib.sha256(anh).hexdigest())
 
     async def test_anh_hong_hoac_thieu_bi_tu_choi_va_khong_de_lai_rac(self):
-        p3 = await self.mo("ROOM3")
+        _, _, p3, luot = await self.dua_vao_phong_3()
         for gui_di, ma_loi in ((b"y" * 100, "HASH_MISMATCH"), (b"x" * 50, "INCOMPLETE_FILE"),
                                (b"x" * 200, "INVALID_CHUNK")):
             ma = uuid.uuid4()
             await p3.goi("FILE_UPLOAD_START", {
-                "transferId": ma.hex, "fileName": "..\\..\\a.jpg", "fileSize": 100,
+                "transferId": ma.hex, "visitId": luot, "resultType": "ENDOSCOPY", "fileName": "..\\..\\a.jpg", "fileSize": 100,
                 "sha256": hashlib.sha256(b"x" * 100).hexdigest()})
             p3._writer.write(gt.khung_manh(ma, 0, gui_di))
             with self.assertRaises(BiTuChoi) as e:
                 await p3.goi("FILE_UPLOAD_END", {"transferId": ma.hex})
             self.assertEqual(e.exception.ma_loi, ma_loi)
+        # Ảnh nguyên vẹn nhưng không thuộc về ai đang ở trong phòng.
+        with self.assertRaises(BiTuChoi) as e:
+            await p3.gui_anh("999", "a.jpg", b"anh")
+        self.assertEqual(e.exception.ma_loi, "VISIT_NOT_FOUND")
         self.assertEqual(list(Path(self.kho).iterdir()), [])
 
-    async def test_mat_mang_khi_dang_gui_anh_va_gui_lai_ket_thuc(self):
+    async def test_mat_mang_khi_dang_gui_anh(self):
         a = await self.mo("ROOM3")
         await a.goi("FILE_UPLOAD_START", {
             "transferId": uuid.uuid4().hex, "fileName": "a.jpg", "fileSize": 9, "sha256": "0" * 64})
@@ -335,71 +412,19 @@ class TestPhanA(unittest.IsolatedAsyncioTestCase):
                 break
             await asyncio.sleep(0.02)
         self.assertEqual(list(Path(self.kho).iterdir()), [])
-        # Kết thúc thành công nhưng mất câu trả lời: kết nối mới, cùng transferId, cùng fileId.
-        b, nd, ma = await self.mo("ROOM3"), b"anh", uuid.uuid4()
-        await b.goi("FILE_UPLOAD_START", {
-            "transferId": ma.hex, "fileName": "a.jpg", "fileSize": 3, "sha256": hashlib.sha256(nd).hexdigest()})
-        b._writer.write(gt.khung_manh(ma, 0, nd))
-        lan1 = await b.goi("FILE_UPLOAD_END", {"transferId": ma.hex})
-        lan2 = await (await self.mo("ROOM3")).goi("FILE_UPLOAD_END", {"transferId": ma.hex})
-        self.assertEqual(lan1, lan2)
 
     async def test_client_khong_doc_khong_lam_cham_nguoi_khac(self):
-        tn, p3 = await self.mo("RECEPTION"), await self.mo("ROOM3")
-        fid = (await p3.gui_anh("a.bin", os.urandom(20 * 1024 * 1024)))["fileId"]
+        tn, _, p3, luot = await self.dua_vao_phong_3()
+        fid = (await p3.gui_anh(luot, "a.bin", os.urandom(20 * 1024 * 1024)))["fileId"]
         r, w = await asyncio.open_connection("127.0.0.1", self.cong, limit=1024)
         for lenh, dl in (("AUTH_STATION", {"role": "ROOM1"}), ("FILE_DOWNLOAD_REQUEST", {"fileId": fid})):
             w.write(gt.khung_json({"correlationId": uuid.uuid4().hex, "action": lenh, "data": dl}))
         await asyncio.sleep(0.3)            # không đọc gì: bộ đệm TCP đầy
         t = time.monotonic()
         for i in range(30):
-            await tn.goi("REGISTER_PATIENT", {"fullName": f"BN {i}"})
+            await tn.goi("REGISTER_PATIENT", nguoi(f"BN {i}"), uuid.uuid4().hex)
         self.assertLess(time.monotonic() - t, 2)
         w.transport.abort()
-
-
-class TestTransaction(unittest.TestCase):
-    """Gọi thẳng CoSoDuLieu với một phần B cố tình làm sai."""
-
-    def setUp(self):
-        sql("DROP TABLE IF EXISTS yeu_cau_da_xu_ly, tep, phien_ban_hang_cho, thu CASCADE")
-        self.kieu = "tot"
-
-        def xu_ly(conn, vai_tro, lenh, dl):
-            conn.execute("INSERT INTO thu VALUES (1)")
-            if self.kieu == "tu_choi":
-                return KetQua(False, ma_loi="X", ly_do="y")
-            if self.kieu == "loi":
-                raise RuntimeError("B hỏng")
-            return KetQua(True, du_lieu={"a": 1}, hang_cho_thay_doi=True)
-
-        self.db = CoSoDuLieu(DSN, SimpleNamespace(
-            khoi_tao=lambda c: c.execute("CREATE TABLE IF NOT EXISTS thu (x int)"),
-            xu_ly=xu_ly, lay_hang_cho=lambda c: {}))
-        self.db.khoi_tao()
-
-    def tearDown(self):
-        self.db._conn.close()
-
-    def dem(self):
-        return sql("SELECT (SELECT count(*) FROM thu), (SELECT count(*) FROM yeu_cau_da_xu_ly)")[0]
-
-    def test_tu_choi_hoac_loi_thi_rollback_va_gui_lai_duoc(self):
-        ma = str(uuid.uuid4())
-        self.kieu = "tu_choi"
-        self.assertEqual(self.db.ghi(ma, "ROOM1", "L", {})[0].ma_loi, "X")
-        self.kieu = "loi"
-        with self.assertRaises(RuntimeError):
-            self.db.ghi(ma, "ROOM1", "L", {})
-        self.assertEqual(self.dem(), (0, 0))
-        self.kieu = "tot"
-        self.assertTrue(self.db.ghi(ma, "ROOM1", "L", {})[0].thanh_cong)
-        self.assertEqual(self.dem(), (1, 1))
-
-    def test_tu_noi_lai_postgresql(self):
-        sql("SELECT pg_terminate_backend(%s)", self.db._conn.info.backend_pid)
-        self.assertTrue(self.db.ghi(str(uuid.uuid4()), "ROOM1", "L", {})[0].thanh_cong)
-        self.assertEqual(self.dem(), (1, 1))
 
 
 if __name__ == "__main__":

@@ -3,8 +3,9 @@
     python cong_cu/client_thu.py RECEPTION            # RECEPTION, ROOM1, ROOM2, ROOM3, PHARMACY
     > REGISTER_PATIENT {"fullName": "Nguyễn Văn A", "registrationType": "APPOINTMENT"}
     > x10 REGISTER_PATIENT {"fullName": "Bệnh nhân"}  # 10 lệnh, 10 khóa khác nhau
-    > UPLOAD duong/dan/anh.jpg                        # ROOM2, ROOM3
+    > UPLOAD <visitId> duong/dan/anh.jpg              # ROOM2, ROOM3
     > DOWNLOAD <fileId>                               # lưu vào thư mục hiện tại
+    > exit
 """
 import argparse
 import asyncio
@@ -16,6 +17,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import giao_thuc as gt  # noqa: E402
+
+
+# Lệnh đăng ký gõ tay thiếu trường nào thì lấy ở đây.
+MAC_DINH_DANG_KY = {"birthYear": 1990, "gender": "Nam", "phone": "", "address": "", "registrationType": "WALK_IN"}
+LOAI_KET_QUA = {"ROOM2": "AUDIOMETRY", "ROOM3": "ENDOSCOPY"}
 
 
 class BiTuChoi(Exception):
@@ -135,10 +141,10 @@ class Client:
                 self.dong()
                 await asyncio.sleep(0.3)
 
-    async def gui_anh(self, ten, noi_dung: bytes):
+    async def gui_anh(self, visit_id, ten, noi_dung: bytes):
         ma = uuid.uuid4()
         await self.goi("FILE_UPLOAD_START", {
-            "transferId": ma.hex, "fileName": ten, "fileSize": len(noi_dung),
+            "transferId": ma.hex, "visitId": visit_id, "resultType": LOAI_KET_QUA.get(self.vai_tro), "fileName": ten, "fileSize": len(noi_dung),
             "sha256": hashlib.sha256(noi_dung).hexdigest()})
         manh = range(0, len(noi_dung), gt.KICH_THUOC_MANH)
         for i, dau in enumerate(manh):
@@ -169,6 +175,8 @@ async def tuong_tac(a):
         dong = (await asyncio.to_thread(input, "> ")).strip()
         if not dong:
             continue
+        if dong == "exit":
+            return c.dong()
         lan = 1
         if dong[0] == "x" and dong.split()[0][1:].isdigit():
             dau, _, dong = dong.partition(" ")
@@ -176,14 +184,17 @@ async def tuong_tac(a):
         lenh, _, con_lai = dong.partition(" ")
         try:
             if lenh == "UPLOAD":
-                tep = Path(con_lai)
-                print(await c.gui_anh(tep.name, tep.read_bytes()))
+                visit_id, _, duong_dan = con_lai.partition(" ")
+                tep = Path(duong_dan)
+                print(await c.gui_anh(visit_id, tep.name, tep.read_bytes()))
             elif lenh == "DOWNLOAD":
                 ten, nd = await c.tai_anh(con_lai)
                 Path(f"tai_ve_{Path(ten).name}").write_bytes(nd)
                 print(f"Đã lưu tai_ve_{Path(ten).name}, SHA-256 {hashlib.sha256(nd).hexdigest()}")
             else:
                 dl = json.loads(con_lai or "{}")
+                if lenh == "REGISTER_PATIENT":
+                    dl = {**MAC_DINH_DANG_KY, **dl}
                 for x in await asyncio.gather(*(c.goi_chac_chan(lenh, dl) for _ in range(lan))):
                     print(json.dumps(x, ensure_ascii=False))
         except (BiTuChoi, OSError, ValueError, gt.LoiGiaoThuc) as e:
@@ -201,3 +212,5 @@ if __name__ == "__main__":
         asyncio.run(tuong_tac(p.parse_args()))
     except (KeyboardInterrupt, EOFError):
         pass
+    except ConnectionRefusedError:
+        sys.exit("Không nối được: máy chủ chưa chạy, hoặc sai địa chỉ/cổng.")
