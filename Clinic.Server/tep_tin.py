@@ -39,15 +39,15 @@ class TepDangNhan:
             raise LoiTep("INVALID_HASH", "sha256 phải gồm 64 ký tự hex")
         if not isinstance(ten_goc, str) or not ten_goc:
             raise LoiTep("INVALID_FILE_NAME", "Thiếu tên tệp")
-        self.file_id = str(uuid.uuid4())
         self.ten_goc = re.split(r"[\\/]", ten_goc)[-1][:200]
         self.kich_thuoc = kich_thuoc
         self.sha256 = sha256.lower()
         # Tên trên đĩa do server đặt; chỉ giữ phần đuôi an toàn của tên client gửi.
         duoi = re.search(r"\.[A-Za-z0-9]{1,8}$", self.ten_goc)
-        self.ten_luu = self.file_id + (duoi.group().lower() if duoi else "")
+        ten = uuid.uuid4().hex
+        self.ten_luu = ten + (duoi.group().lower() if duoi else "")
         self._dich = kho.duong_dan(self.ten_luu)
-        self._tam = kho.duong_dan(self.file_id + ".part")
+        self._tam = kho.duong_dan(ten + ".part")
         self._f = open(self._tam, "wb")
         self._bam = hashlib.sha256()
         self._da_nhan = 0
@@ -92,3 +92,7 @@ class TepDangNhan:
     def huy(self) -> None:
         self._f.close()
         self._tam.unlink(missing_ok=True)
+
+    def xoa(self) -> None:
+        """Bỏ tệp đã nhận xong nhưng CSDL không ghi nhận."""
+        self._dich.unlink(missing_ok=True)
