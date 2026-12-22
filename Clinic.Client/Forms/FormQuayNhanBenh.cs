@@ -9,6 +9,8 @@ public partial class FormQuayNhanBenh : Form
     private readonly ClinicTcpClient _client;
     private readonly IdempotentRegistrationQueue _regQueue;
     private ClinicStateSnapshotDto? _lastSnapshot;
+    private string? _autoFilledPatientId;
+    private string? _autoFilledPatientName;
 
     public FormQuayNhanBenh(string serverAddress = "127.0.0.1:5000")
     {
@@ -24,6 +26,7 @@ public partial class FormQuayNhanBenh : Form
 
         cboLocPhong.SelectedIndexChanged += (_, _) => RenderSnapshot();
         cboLocTrangThai.SelectedIndexChanged += (_, _) => RenderSnapshot();
+        txtHoTen.TextChanged += (_, _) => ClearAutoFilledIdIfNameChanged();
 
         _client.ConnectionStateChanged += (state, addr) =>
             this.SafeInvoke(() => UpdateConnectionBadge(state, addr));
@@ -134,6 +137,8 @@ public partial class FormQuayNhanBenh : Form
         cboGioiTinh.SelectedItem = p.Gender;
         txtSoDienThoai.Text = p.Phone;
         txtDiaChi.Text = p.Address;
+        _autoFilledPatientId = null;
+        _autoFilledPatientName = null;
         _regQueue.ResetSingleKey();
 
         if (p.PendingOrderType == "AUDIOMETRY")
@@ -168,8 +173,28 @@ public partial class FormQuayNhanBenh : Form
         lblChiDinhTreo.Text = "Không có chỉ định treo → Vào hàng chờ Phòng 1";
         lblChiDinhTreo.BackColor = Color.FromArgb(232, 245, 233);
         lblChiDinhTreo.ForeColor = Color.FromArgb(27, 94, 32);
+        _autoFilledPatientId = null;
+        _autoFilledPatientName = null;
         _regQueue.ResetSingleKey();
         txtHoTen.Focus();
+    }
+
+    private void ClearAutoFilledIdIfNameChanged()
+    {
+        // If the previous new patient was auto-assigned a PatientId and the operator overwrites
+        // the name without clicking "Tạo mới", clear the read-only PatientId so the new person
+        // isn't registered under the previous patient's ID.
+        if (_autoFilledPatientId is not null &&
+            !string.Equals(txtHoTen.Text.Trim(), _autoFilledPatientName, StringComparison.Ordinal))
+        {
+            if (txtMaBN.Text == _autoFilledPatientId)
+            {
+                txtMaBN.Clear();
+            }
+            _autoFilledPatientId = null;
+            _autoFilledPatientName = null;
+            _regQueue.ResetSingleKey();
+        }
     }
 
     private async void btnDangKy_Click(object sender, EventArgs e)
@@ -195,12 +220,18 @@ public partial class FormQuayNhanBenh : Form
                 RegistrationType = radCoHen.Checked ? RegistrationType.Appointment : RegistrationType.WalkIn
             };
 
-            // D5: Reuse CurrentSingleKey until confirmed ACK or explicit Reset.
+            var wasNewPatient = string.IsNullOrWhiteSpace(req.PatientId);
+            // D5: Reuse CurrentSingleKey for retries of the same patient; auto-rotates if patient info changes.
             var res = await _regQueue.RegisterSingleAsync(req);
             if (res.Ok && res.Data is not null)
             {
                 var d = res.Data;
                 txtMaBN.Text = d.PatientId;
+                if (wasNewPatient)
+                {
+                    _autoFilledPatientId = d.PatientId;
+                    _autoFilledPatientName = req.FullName;
+                }
                 var retryTag = d.IsDuplicateRetry ? " (Idempotent retry)" : string.Empty;
                 lblSttVuaCap.Text = $"STT: {d.QueueNumber} → {d.AssignedRoom} (VT #{d.QueuePosition}){retryTag}";
             }
