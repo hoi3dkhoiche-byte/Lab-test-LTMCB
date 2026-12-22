@@ -57,6 +57,19 @@ public partial class FormPhong2ThinhLuc : Form
                 item.PatientName,
                 PatientStatus.ToDisplayText(item.Status));
         }
+
+        // D4: Restore active patient in Room 2 after reconnect.
+        var active = snapshot.AllVisits.FirstOrDefault(v => v.Status == PatientStatus.InRoom2);
+        if (active is not null)
+        {
+            _currentVisit = active;
+            lblBenhNhan.Text = $"STT {active.QueueNumber} — {active.PatientName} ({active.PatientId})";
+        }
+        else if (_currentVisit is not null && snapshot.AllVisits.Count > 0)
+        {
+            _currentVisit = null;
+            lblBenhNhan.Text = "Chưa gọi bệnh nhân";
+        }
     }
 
     private async void btnGoiTiepTheo_Click(object sender, EventArgs e)
