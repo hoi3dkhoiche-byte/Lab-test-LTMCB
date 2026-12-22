@@ -68,6 +68,9 @@ public sealed class PatientDto
     /// <summary>NONE | AUDIOMETRY | ENDOSCOPY</summary>
     public string PendingOrderType { get; set; } = "NONE";
     public string? PendingOrderNote { get; set; }
+    public bool HasAppointment { get; set; }
+    public DateTime? AppointmentTime { get; set; }
+    public string? SuggestedRegistrationType { get; set; }
 }
 
 public sealed class QueueItemDto
@@ -126,6 +129,7 @@ public sealed class RegisterPatientRequest
     public string Phone { get; set; } = string.Empty;
     public string Address { get; set; } = string.Empty;
     public string RegistrationType { get; set; } = Models.RegistrationType.WalkIn;
+    public DateTime? AppointmentTime { get; set; }
 }
 
 public sealed class RegisterPatientResponse

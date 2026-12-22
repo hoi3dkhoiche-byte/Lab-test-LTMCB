@@ -11,6 +11,8 @@ public partial class FormQuayNhanBenh : Form
     private ClinicStateSnapshotDto? _lastSnapshot;
     private string? _autoFilledPatientId;
     private string? _autoFilledPatientName;
+    private DateTime? _detectedAppointmentTime;
+    private static readonly TimeSpan MaxAppointmentOffset = TimeSpan.FromMinutes(15);
 
     public FormQuayNhanBenh(string serverAddress = "127.0.0.1:5000")
     {
@@ -141,24 +143,57 @@ public partial class FormQuayNhanBenh : Form
         _autoFilledPatientName = null;
         _regQueue.ResetSingleKey();
 
+        var apptNote = AutoDetectRegistrationType(p);
+
         if (p.PendingOrderType == "AUDIOMETRY")
         {
-            lblChiDinhTreo.Text = "Có chỉ định đo thính lực cũ → Vào thẳng Phòng 2";
+            lblChiDinhTreo.Text = $"Có chỉ định đo thính lực cũ → Vào thẳng Phòng 2  |  {apptNote}";
             lblChiDinhTreo.BackColor = Color.FromArgb(227, 242, 253);
             lblChiDinhTreo.ForeColor = Color.FromArgb(13, 71, 161);
         }
         else if (p.PendingOrderType == "ENDOSCOPY")
         {
-            lblChiDinhTreo.Text = "Có chỉ định nội soi cũ → Vào thẳng Phòng 3";
+            lblChiDinhTreo.Text = $"Có chỉ định nội soi cũ → Vào thẳng Phòng 3  |  {apptNote}";
             lblChiDinhTreo.BackColor = Color.FromArgb(243, 229, 245);
             lblChiDinhTreo.ForeColor = Color.FromArgb(74, 20, 140);
         }
         else
         {
-            lblChiDinhTreo.Text = "Không có chỉ định treo → Vào hàng chờ Phòng 1";
+            lblChiDinhTreo.Text = $"Không có chỉ định treo → Vào hàng chờ Phòng 1  |  {apptNote}";
             lblChiDinhTreo.BackColor = Color.FromArgb(232, 245, 233);
             lblChiDinhTreo.ForeColor = Color.FromArgb(27, 94, 32);
         }
+    }
+
+    private string AutoDetectRegistrationType(PatientDto patient)
+    {
+        if (patient.AppointmentTime is DateTime apptTime)
+        {
+            var localTime = apptTime.ToLocalTime();
+            var diffMinutes = Math.Abs((DateTime.Now - localTime).TotalMinutes);
+            if (diffMinutes <= MaxAppointmentOffset.TotalMinutes)
+            {
+                radCoHen.Checked = true;
+                _detectedAppointmentTime = apptTime;
+                return $"Có lịch hẹn {localTime:HH:mm} (đúng giờ)";
+            }
+
+            radVangLai.Checked = true;
+            _detectedAppointmentTime = null;
+            return $"Có lịch hẹn {localTime:HH:mm} nhưng lệch >15p → Vãng lai";
+        }
+
+        if (patient.HasAppointment ||
+            string.Equals(patient.SuggestedRegistrationType, RegistrationType.Appointment, StringComparison.OrdinalIgnoreCase))
+        {
+            radCoHen.Checked = true;
+            _detectedAppointmentTime = null;
+            return "Có lịch hẹn hôm nay";
+        }
+
+        radVangLai.Checked = true;
+        _detectedAppointmentTime = null;
+        return "Khách vãng lai";
     }
 
     private void btnTaoMoi_Click(object sender, EventArgs e)
@@ -175,6 +210,7 @@ public partial class FormQuayNhanBenh : Form
         lblChiDinhTreo.ForeColor = Color.FromArgb(27, 94, 32);
         _autoFilledPatientId = null;
         _autoFilledPatientName = null;
+        _detectedAppointmentTime = null;
         _regQueue.ResetSingleKey();
         txtHoTen.Focus();
     }
@@ -193,6 +229,7 @@ public partial class FormQuayNhanBenh : Form
             }
             _autoFilledPatientId = null;
             _autoFilledPatientName = null;
+            _detectedAppointmentTime = null;
             _regQueue.ResetSingleKey();
         }
     }
@@ -217,7 +254,8 @@ public partial class FormQuayNhanBenh : Form
                 Gender = cboGioiTinh.SelectedItem?.ToString() ?? "Nam",
                 Phone = txtSoDienThoai.Text.Trim(),
                 Address = txtDiaChi.Text.Trim(),
-                RegistrationType = radCoHen.Checked ? RegistrationType.Appointment : RegistrationType.WalkIn
+                RegistrationType = radCoHen.Checked ? RegistrationType.Appointment : RegistrationType.WalkIn,
+                AppointmentTime = radCoHen.Checked ? _detectedAppointmentTime : null
             };
 
             var wasNewPatient = string.IsNullOrWhiteSpace(req.PatientId);

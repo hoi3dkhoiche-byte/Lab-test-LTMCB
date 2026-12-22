@@ -94,8 +94,16 @@ def anh_chup(conn, ngay, _data):
 
 
 CAU_BENH_NHAN = """
-    SELECT b.*, (SELECT array_agg(c.loai) FROM chi_dinh c
-                 WHERE c.benh_nhan_id = b.id AND c.trang_thai = 'TREO') AS chi_dinh_treo
+    SELECT b.*,
+           (SELECT array_agg(c.loai) FROM chi_dinh c
+            WHERE c.benh_nhan_id = b.id AND c.trang_thai = 'TREO') AS chi_dinh_treo,
+           (SELECT h.gio_hen FROM lich_hen h
+            LEFT JOIN luot_kham l ON l.lich_hen_id = h.id
+            WHERE h.benh_nhan_id = b.id
+              AND l.id IS NULL
+              AND h.gio_hen::date = CURRENT_DATE
+            ORDER BY ABS(EXTRACT(EPOCH FROM (h.gio_hen - now())))
+            LIMIT 1) AS gio_hen_hom_nay
     FROM benh_nhan b
     """
 
@@ -107,6 +115,7 @@ def chon_loai_lam_truoc(cac_loai):
 
 def patient_dto(benh_nhan):
     treo = chon_loai_lam_truoc(benh_nhan["chi_dinh_treo"])
+    gio_hen = benh_nhan.get("gio_hen_hom_nay")
     return {
         "patientId": str(benh_nhan["id"]),
         "fullName": benh_nhan["ho_ten"],
@@ -115,6 +124,9 @@ def patient_dto(benh_nhan):
         "phone": benh_nhan["so_dien_thoai"] or "",
         "address": benh_nhan["dia_chi"] or "",
         "pendingOrderType": CAN_LAM_SANG[treo].ma if treo else "NONE",
+        "hasAppointment": bool(gio_hen),
+        "appointmentTime": gio_hen.isoformat() if gio_hen else None,
+        "suggestedRegistrationType": "APPOINTMENT" if gio_hen else "WALK_IN",
     }
 
 
