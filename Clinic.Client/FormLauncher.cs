@@ -1,4 +1,4 @@
-﻿using Clinic.Client.Forms;
+using Clinic.Client.Forms;
 
 namespace Clinic.Client;
 
@@ -9,7 +9,7 @@ public partial class FormLauncher : Form
         InitializeComponent();
     }
 
-    private string ServerAddress => $"{txtServerIp.Text.Trim()}:{numPort.Value}";
+    private string ServerAddress => $"{txtServerIp.Text.Trim()}:{(int)numPort.Value}";
 
     private void btnQuayNhanBenh_Click(object sender, EventArgs e)
     {

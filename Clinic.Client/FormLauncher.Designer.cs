@@ -1,4 +1,4 @@
-﻿namespace Clinic.Client;
+namespace Clinic.Client;
 
 partial class FormLauncher
 {
@@ -58,7 +58,7 @@ partial class FormLauncher
         lblTitle.Name = "lblTitle";
         lblTitle.Size = new Size(341, 25);
         lblTitle.TabIndex = 0;
-        lblTitle.Text = "PHÃ’NG KHÃM TAI MÅ¨I Há»ŒNG";
+        lblTitle.Text = "PHÒNG KHÁM TAI MŨI HỌNG";
         // 
         // lblSubtitle
         // 
@@ -69,7 +69,7 @@ partial class FormLauncher
         lblSubtitle.Name = "lblSubtitle";
         lblSubtitle.Size = new Size(275, 17);
         lblSubtitle.TabIndex = 1;
-        lblSubtitle.Text = "Chá»n vai trÃ² mÃ¡y khÃ¡ch Ä‘á»ƒ má»Ÿ cá»­a sá»• lÃ m viá»‡c";
+        lblSubtitle.Text = "Chọn vai trò máy khách để mở cửa sổ làm việc";
         // 
         // grpServer
         // 
@@ -83,7 +83,7 @@ partial class FormLauncher
         grpServer.Size = new Size(424, 68);
         grpServer.TabIndex = 1;
         grpServer.TabStop = false;
-        grpServer.Text = "Cáº¥u hÃ¬nh mÃ¡y chá»§ TCP";
+        grpServer.Text = "Cấu hình máy chủ TCP";
         // 
         // lblIp
         // 
@@ -112,7 +112,7 @@ partial class FormLauncher
         lblPort.Name = "lblPort";
         lblPort.Size = new Size(40, 17);
         lblPort.TabIndex = 2;
-        lblPort.Text = "Cá»•ng:";
+        lblPort.Text = "Cổng:";
         // 
         // numPort
         // 
@@ -139,7 +139,7 @@ partial class FormLauncher
         grpStations.Size = new Size(424, 314);
         grpStations.TabIndex = 2;
         grpStations.TabStop = false;
-        grpStations.Text = "Má»Ÿ mÃ n hÃ¬nh tráº¡m lÃ m viá»‡c";
+        grpStations.Text = "Mở màn hình trạm làm việc";
         // 
         // btnQuayNhanBenh
         // 
@@ -152,7 +152,7 @@ partial class FormLauncher
         btnQuayNhanBenh.Name = "btnQuayNhanBenh";
         btnQuayNhanBenh.Size = new Size(392, 40);
         btnQuayNhanBenh.TabIndex = 0;
-        btnQuayNhanBenh.Text = "1. Quáº§y nháº­n bá»‡nh (ÄÄƒng kÃ½ & Äiá»u phá»‘i)";
+        btnQuayNhanBenh.Text = "1. Quầy nhận bệnh (Đăng ký & Điều phối)";
         btnQuayNhanBenh.UseVisualStyleBackColor = false;
         btnQuayNhanBenh.Click += btnQuayNhanBenh_Click;
         // 
@@ -167,7 +167,7 @@ partial class FormLauncher
         btnPhong1.Name = "btnPhong1";
         btnPhong1.Size = new Size(392, 40);
         btnPhong1.TabIndex = 1;
-        btnPhong1.Text = "2. PhÃ²ng 1 - BÃ¡c sÄ© khÃ¡m & KÃª toa";
+        btnPhong1.Text = "2. Phòng 1 - Bác sĩ khám & Kê toa";
         btnPhong1.UseVisualStyleBackColor = false;
         btnPhong1.Click += btnPhong1_Click;
         // 
@@ -182,7 +182,7 @@ partial class FormLauncher
         btnPhong2.Name = "btnPhong2";
         btnPhong2.Size = new Size(392, 40);
         btnPhong2.TabIndex = 2;
-        btnPhong2.Text = "3. PhÃ²ng 2 - Äo thÃ­nh lá»±c";
+        btnPhong2.Text = "3. Phòng 2 - Đo thính lực";
         btnPhong2.UseVisualStyleBackColor = false;
         btnPhong2.Click += btnPhong2_Click;
         // 
@@ -197,7 +197,7 @@ partial class FormLauncher
         btnPhong3.Name = "btnPhong3";
         btnPhong3.Size = new Size(392, 40);
         btnPhong3.TabIndex = 3;
-        btnPhong3.Text = "4. PhÃ²ng 3 - Ná»™i soi Tai MÅ©i Há»ng";
+        btnPhong3.Text = "4. Phòng 3 - Nội soi Tai Mũi Họng";
         btnPhong3.UseVisualStyleBackColor = false;
         btnPhong3.Click += btnPhong3_Click;
         // 
@@ -212,7 +212,7 @@ partial class FormLauncher
         btnQuayThuoc.Name = "btnQuayThuoc";
         btnQuayThuoc.Size = new Size(392, 40);
         btnQuayThuoc.TabIndex = 4;
-        btnQuayThuoc.Text = "5. PhÃ²ng 4 - Quáº§y thuá»‘c";
+        btnQuayThuoc.Text = "5. Phòng 4 - Quầy thuốc";
         btnQuayThuoc.UseVisualStyleBackColor = false;
         btnQuayThuoc.Click += btnQuayThuoc_Click;
         // 
@@ -227,7 +227,7 @@ partial class FormLauncher
         btnMoTatCa.Name = "btnMoTatCa";
         btnMoTatCa.Size = new Size(392, 32);
         btnMoTatCa.TabIndex = 5;
-        btnMoTatCa.Text = "Má»Ÿ nhanh táº¥t cáº£ 5 cá»­a sá»•";
+        btnMoTatCa.Text = "Mở nhanh tất cả 5 cửa sổ";
         btnMoTatCa.UseVisualStyleBackColor = false;
         btnMoTatCa.Click += btnMoTatCa_Click;
         // 
@@ -244,7 +244,7 @@ partial class FormLauncher
         MaximizeBox = false;
         Name = "FormLauncher";
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "PhÃ²ng khÃ¡m TMH - Khá»Ÿi cháº¡y tráº¡m mÃ¡y khÃ¡ch";
+        Text = "Phòng khám TMH - Khởi chạy trạm máy khách";
         pnlHeader.ResumeLayout(false);
         pnlHeader.PerformLayout();
         grpServer.ResumeLayout(false);

@@ -1,32 +1,96 @@
-﻿namespace Clinic.Client.Forms;
+using Clinic.Client.Network;
+using Clinic.Protocol.Messages;
+using Clinic.Protocol.Models;
+
+namespace Clinic.Client.Forms;
 
 public partial class FormPhong3NoiSoi : Form
 {
+    private readonly ClinicTcpClient _client;
+    private QueueItemDto? _currentVisit;
     private string? _selectedFilePath;
 
     public FormPhong3NoiSoi(string serverAddress = "127.0.0.1:5000")
     {
         InitializeComponent();
-        lblTrangThaiKetNoi.Text = $"â— MÃ¡y chá»§: {serverAddress} (ChÆ°a káº¿t ná»‘i)";
+        var (host, port) = FormQuayNhanBenh.ParseServerAddress(serverAddress);
+
+        _client = new ClinicTcpClient(host, port, StationRole.Room3);
+
+        _client.ConnectionStateChanged += (state, addr) =>
+            this.SafeInvoke(() => UpdateConnectionBadge(state, addr));
+
+        _client.StateSynced += snapshot =>
+            this.SafeInvoke(() => RenderQueue(snapshot));
+
+        Load += (_, _) => _client.Start();
+        FormClosing += (_, _) => _ = _client.DisposeAsync();
     }
 
-    private void btnGoiTiepTheo_Click(object sender, EventArgs e)
+    private void UpdateConnectionBadge(ConnectionState state, string addr)
     {
-        MessageBox.Show("Sáº½ gá»i bá»‡nh nhÃ¢n tiáº¿p theo trong hÃ ng chá» PhÃ²ng 3 tá»« mÃ¡y chá»§ TCP.", "PhÃ²ng 3 - Ná»™i soi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        switch (state)
+        {
+            case ConnectionState.Connected:
+                lblTrangThaiKetNoi.Text = $"● Máy chủ: {addr} (Đã kết nối)";
+                lblTrangThaiKetNoi.ForeColor = Color.FromArgb(165, 214, 167);
+                break;
+            case ConnectionState.Reconnecting:
+                lblTrangThaiKetNoi.Text = $"● Máy chủ: {addr} (Đang nối lại...)";
+                lblTrangThaiKetNoi.ForeColor = Color.FromArgb(255, 204, 128);
+                break;
+            default:
+                lblTrangThaiKetNoi.Text = $"● Máy chủ: {addr} (Chưa kết nối)";
+                lblTrangThaiKetNoi.ForeColor = Color.FromArgb(255, 241, 118);
+                break;
+        }
+    }
+
+    private void RenderQueue(ClinicStateSnapshotDto snapshot)
+    {
+        dgvHangChoP3.Rows.Clear();
+        foreach (var item in snapshot.Room3Queue)
+        {
+            dgvHangChoP3.Rows.Add(
+                item.QueueNumber,
+                item.PatientId,
+                item.PatientName,
+                PatientStatus.ToDisplayText(item.Status));
+        }
+    }
+
+    private async void btnGoiTiepTheo_Click(object sender, EventArgs e)
+    {
+        var res = await _client.SendRequestAsync<object, CallNextResponse>(
+            ProtocolActions.CallNextRoom3,
+            new { });
+
+        if (!res.Ok)
+        {
+            MessageBox.Show(res.ErrorMessage ?? "Không thể gọi bệnh nhân.", "Phòng 3", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        if (res.Data?.Visit is null)
+        {
+            MessageBox.Show(res.Data?.Message ?? "Hàng chờ Phòng 3 hiện đang trống.", "Phòng 3", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        _currentVisit = res.Data.Visit;
+        lblBenhNhan.Text = $"STT {_currentVisit.QueueNumber} — {_currentVisit.PatientName} ({_currentVisit.PatientId})";
     }
 
     private void btnChonFile_Click(object sender, EventArgs e)
     {
         using var ofd = new OpenFileDialog
         {
-            Title = "Chá»n tá»‡p / hÃ¬nh áº£nh káº¿t quáº£ ná»™i soi",
-            Filter = "HÃ¬nh áº£nh & TÃ i liá»‡u (*.png;*.jpg;*.jpeg;*.bmp;*.pdf;*.zip)|*.png;*.jpg;*.jpeg;*.bmp;*.pdf;*.zip|Táº¥t cáº£ tá»‡p (*.*)|*.*"
+            Title = "Chọn tệp / hình ảnh kết quả nội soi",
+            Filter = "Hình ảnh & Tài liệu (*.png;*.jpg;*.jpeg;*.bmp;*.pdf;*.zip)|*.png;*.jpg;*.jpeg;*.bmp;*.pdf;*.zip|Tất cả tệp (*.*)|*.*"
         };
 
         if (ofd.ShowDialog() != DialogResult.OK)
-        {
             return;
-        }
 
         _selectedFilePath = ofd.FileName;
         var info = new FileInfo(_selectedFilePath);
@@ -35,8 +99,7 @@ public partial class FormPhong3NoiSoi : Form
         try
         {
             picNoiSoi.Image?.Dispose();
-            using var fs = new FileStream(_selectedFilePath, FileMode.Open, FileAccess.Read);
-            picNoiSoi.Image = Image.FromStream(fs);
+            picNoiSoi.Image = UiThreadHelper.LoadImageSafe(_selectedFilePath);
         }
         catch
         {
@@ -44,14 +107,68 @@ public partial class FormPhong3NoiSoi : Form
         }
     }
 
-    private void btnHoanTat_Click(object sender, EventArgs e)
+    private async void btnHoanTat_Click(object sender, EventArgs e)
     {
-        if (string.IsNullOrEmpty(_selectedFilePath))
+        if (_currentVisit is null)
         {
-            MessageBox.Show("Vui lÃ²ng chá»n file / áº£nh káº¿t quáº£ ná»™i soi trÆ°á»›c khi táº£i lÃªn.", "Thiáº¿u tá»‡p káº¿t quáº£", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("Vui lòng gọi bệnh nhân trước khi tải kết quả.", "Phòng 3", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
-        MessageBox.Show("Sáº½ truyá»n file áº£nh ná»™i soi qua lá»›p Ä‘Ã³ng khung TCP tá»± viáº¿t (ká»‹ch báº£n D6) vÃ  Ä‘Ã¡nh dáº¥u Ä‘Ã£ ná»™i soi Ä‘á»ƒ chuyá»ƒn bá»‡nh nhÃ¢n vá» hÃ ng chá» PhÃ²ng 1.", "PhÃ²ng 3 - Ná»™i soi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (string.IsNullOrEmpty(_selectedFilePath))
+        {
+            MessageBox.Show("Vui lòng chọn file / ảnh kết quả nội soi trước khi tải lên.", "Thiếu tệp kết quả", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        btnHoanTat.Enabled = false;
+        prgUpload.Value = 0;
+
+        try
+        {
+            // D6: Non-blocking chunked 64KB upload with live progress bar.
+            var progress = new Progress<int>(pct => prgUpload.Value = Math.Clamp(pct, 0, 100));
+            var uploadRes = await _client.UploadFileAsync(
+                _selectedFilePath,
+                _currentVisit.VisitId,
+                "ENDOSCOPY",
+                txtMoTaNoiSoi.Text.Trim(),
+                progress);
+
+            if (!uploadRes.Ok || uploadRes.Data is null)
+            {
+                MessageBox.Show(uploadRes.ErrorMessage ?? "Truyền file nội soi thất bại.", "Phòng 3", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            var submitRes = await _client.SendRequestAsync<SubmitEndoscopyRequest, GenericOkResponse>(
+                ProtocolActions.SubmitEndoscopy,
+                new SubmitEndoscopyRequest
+                {
+                    VisitId = _currentVisit.VisitId,
+                    FileId = uploadRes.Data.FileId,
+                    Description = txtMoTaNoiSoi.Text.Trim()
+                });
+
+            if (!submitRes.Ok)
+            {
+                MessageBox.Show(submitRes.ErrorMessage ?? "Không thể lưu kết quả nội soi.", "Phòng 3", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            MessageBox.Show($"Đã tải lên & đánh dấu đã nội soi.\nSHA-256: {uploadRes.Data.Sha256}", "Phòng 3 - Nội soi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _currentVisit = null;
+            _selectedFilePath = null;
+            lblBenhNhan.Text = "Chưa gọi bệnh nhân";
+            lblFileInfo.Text = "Chưa chọn tệp";
+            txtMoTaNoiSoi.Clear();
+            prgUpload.Value = 0;
+            picNoiSoi.Image?.Dispose();
+            picNoiSoi.Image = null;
+        }
+        finally
+        {
+            btnHoanTat.Enabled = true;
+        }
     }
 }

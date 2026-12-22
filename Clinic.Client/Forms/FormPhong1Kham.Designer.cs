@@ -1,4 +1,4 @@
-﻿namespace Clinic.Client.Forms;
+namespace Clinic.Client.Forms;
 
 partial class FormPhong1Kham
 {
@@ -142,7 +142,7 @@ partial class FormPhong1Kham
         lblTitle.Name = "lblTitle";
         lblTitle.Size = new Size(340, 25);
         lblTitle.TabIndex = 0;
-        lblTitle.Text = "PHÃ’NG 1 â€” BÃC SÄ¨ KHÃM & KÃŠ TOA";
+        lblTitle.Text = "PHÒNG 1 — BÁC SĨ KHÁM & KÊ TOA";
         // 
         // lblTrangThaiKetNoi
         // 
@@ -154,7 +154,7 @@ partial class FormPhong1Kham
         lblTrangThaiKetNoi.Name = "lblTrangThaiKetNoi";
         lblTrangThaiKetNoi.Size = new Size(288, 17);
         lblTrangThaiKetNoi.TabIndex = 1;
-        lblTrangThaiKetNoi.Text = "â— MÃ¡y chá»§: 127.0.0.1:5000 (ChÆ°a káº¿t ná»‘i)";
+        lblTrangThaiKetNoi.Text = "● Máy chủ: 127.0.0.1:5000 (Chưa kết nối)";
         // 
         // splitMain
         // 
@@ -187,7 +187,7 @@ partial class FormPhong1Kham
         grpHangCho.Size = new Size(380, 657);
         grpHangCho.TabIndex = 0;
         grpHangCho.TabStop = false;
-        grpHangCho.Text = "HÃ ng chá» PhÃ²ng 1 (Theo thá»© tá»± gá»i)";
+        grpHangCho.Text = "Hàng chờ Phòng 1 (Theo thứ tự gọi)";
         // 
         // btnGoiTiepTheo
         // 
@@ -201,7 +201,7 @@ partial class FormPhong1Kham
         btnGoiTiepTheo.Name = "btnGoiTiepTheo";
         btnGoiTiepTheo.Size = new Size(374, 42);
         btnGoiTiepTheo.TabIndex = 0;
-        btnGoiTiepTheo.Text = "Gá»i bá»‡nh nhÃ¢n tiáº¿p theo";
+        btnGoiTiepTheo.Text = "Gọi bệnh nhân tiếp theo";
         btnGoiTiepTheo.UseVisualStyleBackColor = false;
         btnGoiTiepTheo.Click += btnGoiTiepTheo_Click;
         // 
@@ -240,21 +240,21 @@ partial class FormPhong1Kham
         // colLoai
         // 
         colLoai.FillWeight = 82F;
-        colLoai.HeaderText = "Loáº¡i";
+        colLoai.HeaderText = "Loại";
         colLoai.Name = "colLoai";
         colLoai.ReadOnly = true;
         // 
         // colHoTen
         // 
         colHoTen.FillWeight = 135F;
-        colHoTen.HeaderText = "Há» tÃªn";
+        colHoTen.HeaderText = "Họ tên";
         colHoTen.Name = "colHoTen";
         colHoTen.ReadOnly = true;
         // 
         // colTrangThai
         // 
         colTrangThai.FillWeight = 95F;
-        colTrangThai.HeaderText = "Tráº¡ng thÃ¡i";
+        colTrangThai.HeaderText = "Trạng thái";
         colTrangThai.Name = "colTrangThai";
         colTrangThai.ReadOnly = true;
         // 
@@ -280,7 +280,7 @@ partial class FormPhong1Kham
         lblBenhNhanDangKham.Name = "lblBenhNhanDangKham";
         lblBenhNhanDangKham.Size = new Size(344, 20);
         lblBenhNhanDangKham.TabIndex = 0;
-        lblBenhNhanDangKham.Text = "Äang khÃ¡m: (ChÆ°a gá»i bá»‡nh nhÃ¢n) â€” STT: ---";
+        lblBenhNhanDangKham.Text = "Đang khám: (Chưa gọi bệnh nhân) — STT: ---";
         // 
         // lblTrangThaiCLS
         // 
@@ -291,7 +291,7 @@ partial class FormPhong1Kham
         lblTrangThaiCLS.Name = "lblTrangThaiCLS";
         lblTrangThaiCLS.Size = new Size(364, 17);
         lblTrangThaiCLS.TabIndex = 1;
-        lblTrangThaiCLS.Text = "Cáº­n lÃ¢m sÃ ng láº§n khÃ¡m nÃ y:  Äo thÃ­nh lá»±c: ChÆ°a  |  Ná»™i soi: ChÆ°a";
+        lblTrangThaiCLS.Text = "Cận lâm sàng lần khám này:  Đo thính lực: Chưa  |  Nội soi: Chưa";
         // 
         // tabHoSo
         // 
@@ -319,7 +319,7 @@ partial class FormPhong1Kham
         tabKhamKeToa.Padding = new Padding(8);
         tabKhamKeToa.Size = new Size(812, 561);
         tabKhamKeToa.TabIndex = 0;
-        tabKhamKeToa.Text = "KhÃ¡m hiá»‡n táº¡i & KÃª toa";
+        tabKhamKeToa.Text = "Khám hiện tại & Kê toa";
         // 
         // grpKetQuaKham
         // 
@@ -336,7 +336,7 @@ partial class FormPhong1Kham
         grpKetQuaKham.Size = new Size(796, 178);
         grpKetQuaKham.TabIndex = 0;
         grpKetQuaKham.TabStop = false;
-        grpKetQuaKham.Text = "Káº¿t quáº£ khÃ¡m & Chá»‰ Ä‘á»‹nh cáº­n lÃ¢m sÃ ng";
+        grpKetQuaKham.Text = "Kết quả khám & Chỉ định cận lâm sàng";
         // 
         // lblTrieuChung
         // 
@@ -346,7 +346,7 @@ partial class FormPhong1Kham
         lblTrieuChung.Name = "lblTrieuChung";
         lblTrieuChung.Size = new Size(77, 15);
         lblTrieuChung.TabIndex = 0;
-        lblTrieuChung.Text = "Triá»‡u chá»©ng:";
+        lblTrieuChung.Text = "Triệu chứng:";
         // 
         // txtTrieuChung
         // 
@@ -366,7 +366,7 @@ partial class FormPhong1Kham
         lblChanDoan.Name = "lblChanDoan";
         lblChanDoan.Size = new Size(93, 15);
         lblChanDoan.TabIndex = 2;
-        lblChanDoan.Text = "Cháº©n Ä‘oÃ¡n / KQ:";
+        lblChanDoan.Text = "Chẩn đoán / KQ:";
         // 
         // txtChanDoan
         // 
@@ -389,7 +389,7 @@ partial class FormPhong1Kham
         btnChiDinhThinhLuc.Name = "btnChiDinhThinhLuc";
         btnChiDinhThinhLuc.Size = new Size(235, 34);
         btnChiDinhThinhLuc.TabIndex = 4;
-        btnChiDinhThinhLuc.Text = "Chá»‰ Ä‘á»‹nh Ä‘o thÃ­nh lá»±c (â†’ PhÃ²ng 2)";
+        btnChiDinhThinhLuc.Text = "Chỉ định đo thính lực (→ Phòng 2)";
         btnChiDinhThinhLuc.UseVisualStyleBackColor = false;
         btnChiDinhThinhLuc.Click += btnChiDinhThinhLuc_Click;
         // 
@@ -404,7 +404,7 @@ partial class FormPhong1Kham
         btnChiDinhNoiSoi.Name = "btnChiDinhNoiSoi";
         btnChiDinhNoiSoi.Size = new Size(215, 34);
         btnChiDinhNoiSoi.TabIndex = 5;
-        btnChiDinhNoiSoi.Text = "Chá»‰ Ä‘á»‹nh ná»™i soi (â†’ PhÃ²ng 3)";
+        btnChiDinhNoiSoi.Text = "Chỉ định nội soi (→ Phòng 3)";
         btnChiDinhNoiSoi.UseVisualStyleBackColor = false;
         btnChiDinhNoiSoi.Click += btnChiDinhNoiSoi_Click;
         // 
@@ -419,7 +419,7 @@ partial class FormPhong1Kham
         grpToaThuoc.Size = new Size(796, 257);
         grpToaThuoc.TabIndex = 1;
         grpToaThuoc.TabStop = false;
-        grpToaThuoc.Text = "KÃª toa thuá»‘c";
+        grpToaThuoc.Text = "Kê toa thuốc";
         // 
         // pnlThemThuoc
         // 
@@ -440,7 +440,7 @@ partial class FormPhong1Kham
         txtTenThuoc.Font = new Font("Segoe UI", 9F);
         txtTenThuoc.Location = new Point(8, 7);
         txtTenThuoc.Name = "txtTenThuoc";
-        txtTenThuoc.PlaceholderText = "TÃªn thuá»‘c...";
+        txtTenThuoc.PlaceholderText = "Tên thuốc...";
         txtTenThuoc.Size = new Size(230, 23);
         txtTenThuoc.TabIndex = 0;
         // 
@@ -449,7 +449,7 @@ partial class FormPhong1Kham
         txtLieuDung.Font = new Font("Segoe UI", 9F);
         txtLieuDung.Location = new Point(246, 7);
         txtLieuDung.Name = "txtLieuDung";
-        txtLieuDung.PlaceholderText = "Liá»u dÃ¹ng (VD: SÃ¡ng 1v, Tá»‘i 1v)";
+        txtLieuDung.PlaceholderText = "Liều dùng (VD: Sáng 1v, Tối 1v)";
         txtLieuDung.Size = new Size(245, 23);
         txtLieuDung.TabIndex = 1;
         // 
@@ -481,7 +481,7 @@ partial class FormPhong1Kham
         btnThemThuoc.Name = "btnThemThuoc";
         btnThemThuoc.Size = new Size(92, 25);
         btnThemThuoc.TabIndex = 4;
-        btnThemThuoc.Text = "+ ThÃªm";
+        btnThemThuoc.Text = "+ Thêm";
         btnThemThuoc.UseVisualStyleBackColor = true;
         btnThemThuoc.Click += btnThemThuoc_Click;
         // 
@@ -492,7 +492,7 @@ partial class FormPhong1Kham
         btnXoaThuoc.Name = "btnXoaThuoc";
         btnXoaThuoc.Size = new Size(86, 25);
         btnXoaThuoc.TabIndex = 5;
-        btnXoaThuoc.Text = "XÃ³a dÃ²ng";
+        btnXoaThuoc.Text = "Xóa dòng";
         btnXoaThuoc.UseVisualStyleBackColor = true;
         btnXoaThuoc.Click += btnXoaThuoc_Click;
         // 
@@ -516,21 +516,21 @@ partial class FormPhong1Kham
         // colTenThuoc
         // 
         colTenThuoc.FillWeight = 130F;
-        colTenThuoc.HeaderText = "TÃªn thuá»‘c";
+        colTenThuoc.HeaderText = "Tên thuốc";
         colTenThuoc.Name = "colTenThuoc";
         colTenThuoc.ReadOnly = true;
         // 
         // colLieuDung
         // 
         colLieuDung.FillWeight = 150F;
-        colLieuDung.HeaderText = "Liá»u dÃ¹ng / CÃ¡ch dÃ¹ng";
+        colLieuDung.HeaderText = "Liều dùng / Cách dùng";
         colLieuDung.Name = "colLieuDung";
         colLieuDung.ReadOnly = true;
         // 
         // colSoLuong
         // 
         colSoLuong.FillWeight = 55F;
-        colSoLuong.HeaderText = "Sá»‘ lÆ°á»£ng";
+        colSoLuong.HeaderText = "Số lượng";
         colSoLuong.Name = "colSoLuong";
         colSoLuong.ReadOnly = true;
         // 
@@ -547,7 +547,7 @@ partial class FormPhong1Kham
         grpTaiKham.Size = new Size(796, 68);
         grpTaiKham.TabIndex = 2;
         grpTaiKham.TabStop = false;
-        grpTaiKham.Text = "Háº¹n tÃ¡i khÃ¡m & Chá»‰ Ä‘á»‹nh cho láº§n tÃ¡i khÃ¡m sau";
+        grpTaiKham.Text = "Hẹn tái khám & Chỉ định cho lần tái khám sau";
         // 
         // chkTaiKham
         // 
@@ -557,7 +557,7 @@ partial class FormPhong1Kham
         chkTaiKham.Name = "chkTaiKham";
         chkTaiKham.Size = new Size(109, 21);
         chkTaiKham.TabIndex = 0;
-        chkTaiKham.Text = "Háº¹n tÃ¡i khÃ¡m:";
+        chkTaiKham.Text = "Hẹn tái khám:";
         chkTaiKham.UseVisualStyleBackColor = true;
         chkTaiKham.CheckedChanged += chkTaiKham_CheckedChanged;
         // 
@@ -579,7 +579,7 @@ partial class FormPhong1Kham
         lblChiDinhLanSau.Name = "lblChiDinhLanSau";
         lblChiDinhLanSau.Size = new Size(153, 15);
         lblChiDinhLanSau.TabIndex = 2;
-        lblChiDinhLanSau.Text = "Chá»‰ Ä‘á»‹nh cáº§n lÃ m láº§n sau:";
+        lblChiDinhLanSau.Text = "Chỉ định cần làm lần sau:";
         // 
         // cboChiDinhLanSau
         // 
@@ -588,7 +588,7 @@ partial class FormPhong1Kham
         cboChiDinhLanSau.Enabled = false;
         cboChiDinhLanSau.Font = new Font("Segoe UI", 9.5F);
         cboChiDinhLanSau.FormattingEnabled = true;
-        cboChiDinhLanSau.Items.AddRange(new object[] { "KhÃ´ng cÃ³", "Äo thÃ­nh lá»±c (vÃ o tháº³ng PhÃ²ng 2)", "Ná»™i soi (vÃ o tháº³ng PhÃ²ng 3)" });
+        cboChiDinhLanSau.Items.AddRange(new object[] { "Không có", "Đo thính lực (vào thẳng Phòng 2)", "Nội soi (vào thẳng Phòng 3)" });
         cboChiDinhLanSau.Location = new Point(434, 26);
         cboChiDinhLanSau.Name = "cboChiDinhLanSau";
         cboChiDinhLanSau.Size = new Size(348, 24);
@@ -606,7 +606,7 @@ partial class FormPhong1Kham
         btnHoanTatKham.Name = "btnHoanTatKham";
         btnHoanTatKham.Size = new Size(796, 42);
         btnHoanTatKham.TabIndex = 3;
-        btnHoanTatKham.Text = "HoÃ n táº¥t khÃ¡m, lÆ°u toa thuá»‘c & Chuyá»ƒn Quáº§y thuá»‘c (PhÃ²ng 4)";
+        btnHoanTatKham.Text = "Hoàn tất khám, lưu toa thuốc & Chuyển Quầy thuốc (Phòng 4)";
         btnHoanTatKham.UseVisualStyleBackColor = false;
         btnHoanTatKham.Click += btnHoanTatKham_Click;
         // 
@@ -619,7 +619,7 @@ partial class FormPhong1Kham
         tabLichSuToa.Padding = new Padding(8);
         tabLichSuToa.Size = new Size(812, 561);
         tabLichSuToa.TabIndex = 1;
-        tabLichSuToa.Text = "Lá»‹ch sá»­ khÃ¡m & Toa thuá»‘c cÅ©";
+        tabLichSuToa.Text = "Lịch sử khám & Toa thuốc cũ";
         // 
         // splitLichSuToa
         // 
@@ -660,28 +660,28 @@ partial class FormPhong1Kham
         // colLsNgay
         // 
         colLsNgay.FillWeight = 90F;
-        colLsNgay.HeaderText = "Thá»i gian khÃ¡m";
+        colLsNgay.HeaderText = "Thời gian khám";
         colLsNgay.Name = "colLsNgay";
         colLsNgay.ReadOnly = true;
         // 
         // colLsChanDoan
         // 
         colLsChanDoan.FillWeight = 160F;
-        colLsChanDoan.HeaderText = "Cháº©n Ä‘oÃ¡n";
+        colLsChanDoan.HeaderText = "Chẩn đoán";
         colLsChanDoan.Name = "colLsChanDoan";
         colLsChanDoan.ReadOnly = true;
         // 
         // colLsChiDinhSau
         // 
         colLsChiDinhSau.FillWeight = 110F;
-        colLsChiDinhSau.HeaderText = "Chá»‰ Ä‘á»‹nh láº§n sau";
+        colLsChiDinhSau.HeaderText = "Chỉ định lần sau";
         colLsChiDinhSau.Name = "colLsChiDinhSau";
         colLsChiDinhSau.ReadOnly = true;
         // 
         // colLsTaiKham
         // 
         colLsTaiKham.FillWeight = 85F;
-        colLsTaiKham.HeaderText = "NgÃ y tÃ¡i khÃ¡m";
+        colLsTaiKham.HeaderText = "Ngày tái khám";
         colLsTaiKham.Name = "colLsTaiKham";
         colLsTaiKham.ReadOnly = true;
         // 
@@ -694,7 +694,7 @@ partial class FormPhong1Kham
         lblChiTietToaCu.Padding = new Padding(0, 4, 0, 4);
         lblChiTietToaCu.Size = new Size(796, 26);
         lblChiTietToaCu.TabIndex = 0;
-        lblChiTietToaCu.Text = "Chi tiáº¿t toa thuá»‘c láº§n khÃ¡m Ä‘Ã£ chá»n:";
+        lblChiTietToaCu.Text = "Chi tiết toa thuốc lần khám đã chọn:";
         // 
         // txtChiTietToaCu
         // 
@@ -717,7 +717,7 @@ partial class FormPhong1Kham
         tabNoiSoi.Padding = new Padding(8);
         tabNoiSoi.Size = new Size(812, 561);
         tabNoiSoi.TabIndex = 2;
-        tabNoiSoi.Text = "Káº¿t quáº£ Ná»™i soi (CÃ¡c láº§n)";
+        tabNoiSoi.Text = "Kết quả Nội soi (Các lần)";
         // 
         // splitNoiSoi
         // 
@@ -758,14 +758,14 @@ partial class FormPhong1Kham
         // colNsThoiGian
         // 
         colNsThoiGian.FillWeight = 90F;
-        colNsThoiGian.HeaderText = "Thá»i gian";
+        colNsThoiGian.HeaderText = "Thời gian";
         colNsThoiGian.Name = "colNsThoiGian";
         colNsThoiGian.ReadOnly = true;
         // 
         // colNsMoTa
         // 
         colNsMoTa.FillWeight = 130F;
-        colNsMoTa.HeaderText = "MÃ´ táº£ ná»™i soi";
+        colNsMoTa.HeaderText = "Mô tả nội soi";
         colNsMoTa.Name = "colNsMoTa";
         colNsMoTa.ReadOnly = true;
         // 
@@ -778,7 +778,7 @@ partial class FormPhong1Kham
         lblInfoAnhNoiSoi.Padding = new Padding(4, 4, 4, 4);
         lblInfoAnhNoiSoi.Size = new Size(507, 26);
         lblInfoAnhNoiSoi.TabIndex = 0;
-        lblInfoAnhNoiSoi.Text = "HÃ¬nh áº£nh ná»™i soi (Chá»n má»™t láº§n bÃªn trÃ¡i Ä‘á»ƒ xem)";
+        lblInfoAnhNoiSoi.Text = "Hình ảnh nội soi (Chọn một lần bên trái để xem)";
         // 
         // picNoiSoi
         // 
@@ -799,7 +799,7 @@ partial class FormPhong1Kham
         txtMoTaNoiSoi.Location = new Point(0, 415);
         txtMoTaNoiSoi.Multiline = true;
         txtMoTaNoiSoi.Name = "txtMoTaNoiSoi";
-        txtMoTaNoiSoi.PlaceholderText = "MÃ´ táº£ chi tiáº¿t hÃ¬nh áº£nh ná»™i soi...";
+        txtMoTaNoiSoi.PlaceholderText = "Mô tả chi tiết hình ảnh nội soi...";
         txtMoTaNoiSoi.ReadOnly = true;
         txtMoTaNoiSoi.ScrollBars = ScrollBars.Vertical;
         txtMoTaNoiSoi.Size = new Size(507, 130);
@@ -814,7 +814,7 @@ partial class FormPhong1Kham
         tabThinhLuc.Padding = new Padding(8);
         tabThinhLuc.Size = new Size(812, 561);
         tabThinhLuc.TabIndex = 3;
-        tabThinhLuc.Text = "ThÃ­nh lá»±c Ä‘á»“ (CÃ¡c láº§n)";
+        tabThinhLuc.Text = "Thính lực đồ (Các lần)";
         // 
         // splitThinhLuc
         // 
@@ -855,14 +855,14 @@ partial class FormPhong1Kham
         // colTlThoiGian
         // 
         colTlThoiGian.FillWeight = 90F;
-        colTlThoiGian.HeaderText = "Thá»i gian";
+        colTlThoiGian.HeaderText = "Thời gian";
         colTlThoiGian.Name = "colTlThoiGian";
         colTlThoiGian.ReadOnly = true;
         // 
         // colTlKetLuan
         // 
         colTlKetLuan.FillWeight = 130F;
-        colTlKetLuan.HeaderText = "Káº¿t luáº­n thÃ­nh lá»±c";
+        colTlKetLuan.HeaderText = "Kết luận thính lực";
         colTlKetLuan.Name = "colTlKetLuan";
         colTlKetLuan.ReadOnly = true;
         // 
@@ -875,7 +875,7 @@ partial class FormPhong1Kham
         lblInfoAnhThinhLuc.Padding = new Padding(4, 4, 4, 4);
         lblInfoAnhThinhLuc.Size = new Size(507, 26);
         lblInfoAnhThinhLuc.TabIndex = 0;
-        lblInfoAnhThinhLuc.Text = "HÃ¬nh áº£nh thÃ­nh lá»±c Ä‘á»“ (Chá»n má»™t láº§n bÃªn trÃ¡i Ä‘á»ƒ xem)";
+        lblInfoAnhThinhLuc.Text = "Hình ảnh thính lực đồ (Chọn một lần bên trái để xem)";
         // 
         // picThinhLuc
         // 
@@ -896,7 +896,7 @@ partial class FormPhong1Kham
         txtMoTaThinhLuc.Location = new Point(0, 415);
         txtMoTaThinhLuc.Multiline = true;
         txtMoTaThinhLuc.Name = "txtMoTaThinhLuc";
-        txtMoTaThinhLuc.PlaceholderText = "Ghi chÃº / Káº¿t luáº­n Ä‘o thÃ­nh lá»±c...";
+        txtMoTaThinhLuc.PlaceholderText = "Ghi chú / Kết luận đo thính lực...";
         txtMoTaThinhLuc.ReadOnly = true;
         txtMoTaThinhLuc.ScrollBars = ScrollBars.Vertical;
         txtMoTaThinhLuc.Size = new Size(507, 130);
@@ -913,7 +913,7 @@ partial class FormPhong1Kham
         MinimumSize = new Size(1050, 650);
         Name = "FormPhong1Kham";
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "PhÃ²ng 1 - BÃ¡c sÄ© khÃ¡m bá»‡nh - PhÃ²ng khÃ¡m Tai MÅ©i Há»ng";
+        Text = "Phòng 1 - Bác sĩ khám bệnh - Phòng khám Tai Mũi Họng";
         pnlHeader.ResumeLayout(false);
         pnlHeader.PerformLayout();
         splitMain.Panel1.ResumeLayout(false);

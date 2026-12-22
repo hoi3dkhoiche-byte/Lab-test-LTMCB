@@ -1,19 +1,159 @@
-﻿namespace Clinic.Client.Forms;
+using Clinic.Client.Network;
+using Clinic.Protocol.Messages;
+using Clinic.Protocol.Models;
+
+namespace Clinic.Client.Forms;
 
 public partial class FormQuayNhanBenh : Form
 {
+    private readonly ClinicTcpClient _client;
+    private readonly IdempotentRegistrationQueue _regQueue;
+    private ClinicStateSnapshotDto? _lastSnapshot;
+
     public FormQuayNhanBenh(string serverAddress = "127.0.0.1:5000")
     {
         InitializeComponent();
-        lblTrangThaiKetNoi.Text = $"â— MÃ¡y chá»§: {serverAddress} (ChÆ°a káº¿t ná»‘i)";
+        var (host, port) = ParseServerAddress(serverAddress);
+
+        _client = new ClinicTcpClient(host, port, StationRole.Reception);
+        _regQueue = new IdempotentRegistrationQueue(_client);
+
         cboGioiTinh.SelectedIndex = 0;
         cboLocPhong.SelectedIndex = 0;
         cboLocTrangThai.SelectedIndex = 0;
+
+        cboLocPhong.SelectedIndexChanged += (_, _) => RenderSnapshot();
+        cboLocTrangThai.SelectedIndexChanged += (_, _) => RenderSnapshot();
+
+        _client.ConnectionStateChanged += (state, addr) =>
+            this.SafeInvoke(() => UpdateConnectionBadge(state, addr));
+
+        _client.StateSynced += snapshot =>
+            this.SafeInvoke(() =>
+            {
+                _lastSnapshot = snapshot;
+                RenderSnapshot();
+            });
+
+        _regQueue.BatchProgress += (done, total, resp) =>
+            this.SafeInvoke(() =>
+            {
+                lblSttVuaCap.Text = $"Lô: {done}/{total} | Vừa cấp STT: {resp.QueueNumber}";
+            });
+
+        _regQueue.BatchStatusChanged += msg =>
+            this.SafeInvoke(() => lblThongKe.Text = msg);
+
+        Load += (_, _) => _client.Start();
+        FormClosing += (_, _) => _ = _client.DisposeAsync();
     }
 
-    private void btnTimKiem_Click(object sender, EventArgs e)
+    private void UpdateConnectionBadge(ConnectionState state, string addr)
     {
-        MessageBox.Show("Chá»©c nÄƒng tÃ¬m há»“ sÆ¡ bá»‡nh nhÃ¢n cÅ© sáº½ ná»‘i vá»›i táº§ng TCP Server.", "Quáº§y nháº­n bá»‡nh", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        switch (state)
+        {
+            case ConnectionState.Connected:
+                lblTrangThaiKetNoi.Text = $"● Máy chủ: {addr} (Đã kết nối)";
+                lblTrangThaiKetNoi.ForeColor = Color.FromArgb(165, 214, 167);
+                break;
+            case ConnectionState.Reconnecting:
+                lblTrangThaiKetNoi.Text = $"● Máy chủ: {addr} (Đang nối lại...)";
+                lblTrangThaiKetNoi.ForeColor = Color.FromArgb(255, 204, 128);
+                break;
+            default:
+                lblTrangThaiKetNoi.Text = $"● Máy chủ: {addr} (Chưa kết nối)";
+                lblTrangThaiKetNoi.ForeColor = Color.FromArgb(255, 241, 118);
+                break;
+        }
+    }
+
+    private void RenderSnapshot()
+    {
+        if (_lastSnapshot is null)
+            return;
+
+        dgvDanhSachBenhNhan.Rows.Clear();
+        var roomFilter = cboLocPhong.SelectedIndex;
+        var statusFilter = cboLocTrangThai.SelectedIndex;
+
+        foreach (var v in _lastSnapshot.AllVisits)
+        {
+            if (roomFilter == 1 && v.CurrentRoom != StationRole.Room1) continue;
+            if (roomFilter == 2 && v.CurrentRoom != StationRole.Room2) continue;
+            if (roomFilter == 3 && v.CurrentRoom != StationRole.Room3) continue;
+            if (roomFilter == 4 && v.CurrentRoom != StationRole.Pharmacy) continue;
+
+            if (statusFilter > 0)
+            {
+                var statusText = cboLocTrangThai.SelectedItem?.ToString() ?? string.Empty;
+                if (!string.Equals(PatientStatus.ToDisplayText(v.Status), statusText, StringComparison.OrdinalIgnoreCase))
+                    continue;
+            }
+
+            dgvDanhSachBenhNhan.Rows.Add(
+                v.QueueNumber,
+                v.RegistrationType == RegistrationType.Appointment ? "Có hẹn" : "Vãng lai",
+                v.PatientId,
+                v.PatientName,
+                v.CurrentRoom,
+                PatientStatus.ToDisplayText(v.Status),
+                v.QueuePosition,
+                v.RegisteredAt.ToLocalTime().ToString("HH:mm:ss"));
+        }
+
+        var s = _lastSnapshot.Stats;
+        lblThongKe.Text = $"Tổng: {s.TotalRegistered} | Chờ P1: {s.WaitingRoom1} | Đang khám: {s.InExamRoom1} | Chờ P2: {s.WaitingRoom2} | Chờ P3: {s.WaitingRoom3} | Quay lại P1: {s.ReturnedRoom1} | Thuốc: {s.WaitingPharmacy} | Xong: {s.Completed}";
+    }
+
+    private async void btnTimKiem_Click(object sender, EventArgs e)
+    {
+        var keyword = txtTimKiem.Text.Trim();
+        if (string.IsNullOrEmpty(keyword))
+            return;
+
+        var res = await _client.SendRequestAsync<SearchPatientRequest, SearchPatientResponse>(
+            ProtocolActions.SearchPatient,
+            new SearchPatientRequest { Keyword = keyword });
+
+        if (!res.Ok || res.Data is null)
+        {
+            MessageBox.Show(res.ErrorMessage ?? "Không tìm thấy bệnh nhân.", "Tìm hồ sơ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        var p = res.Data.Patients.FirstOrDefault();
+        if (p is null)
+        {
+            MessageBox.Show("Không tìm thấy bệnh nhân khớp từ khóa.", "Tìm hồ sơ", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        txtMaBN.Text = p.PatientId;
+        txtHoTen.Text = p.FullName;
+        numNamSinh.Value = Math.Clamp(p.BirthYear, (int)numNamSinh.Minimum, (int)numNamSinh.Maximum);
+        cboGioiTinh.SelectedItem = p.Gender;
+        txtSoDienThoai.Text = p.Phone;
+        txtDiaChi.Text = p.Address;
+        _regQueue.ResetSingleKey();
+
+        if (p.PendingOrderType == "AUDIOMETRY")
+        {
+            lblChiDinhTreo.Text = "Có chỉ định đo thính lực cũ → Vào thẳng Phòng 2";
+            lblChiDinhTreo.BackColor = Color.FromArgb(227, 242, 253);
+            lblChiDinhTreo.ForeColor = Color.FromArgb(13, 71, 161);
+        }
+        else if (p.PendingOrderType == "ENDOSCOPY")
+        {
+            lblChiDinhTreo.Text = "Có chỉ định nội soi cũ → Vào thẳng Phòng 3";
+            lblChiDinhTreo.BackColor = Color.FromArgb(243, 229, 245);
+            lblChiDinhTreo.ForeColor = Color.FromArgb(74, 20, 140);
+        }
+        else
+        {
+            lblChiDinhTreo.Text = "Không có chỉ định treo → Vào hàng chờ Phòng 1";
+            lblChiDinhTreo.BackColor = Color.FromArgb(232, 245, 233);
+            lblChiDinhTreo.ForeColor = Color.FromArgb(27, 94, 32);
+        }
     }
 
     private void btnTaoMoi_Click(object sender, EventArgs e)
@@ -25,31 +165,85 @@ public partial class FormQuayNhanBenh : Form
         txtSoDienThoai.Clear();
         txtDiaChi.Clear();
         radVangLai.Checked = true;
-        lblChiDinhTreo.Text = "KhÃ´ng cÃ³ chá»‰ Ä‘á»‹nh treo â†’ VÃ o hÃ ng chá» PhÃ²ng 1";
+        lblChiDinhTreo.Text = "Không có chỉ định treo → Vào hàng chờ Phòng 1";
         lblChiDinhTreo.BackColor = Color.FromArgb(232, 245, 233);
         lblChiDinhTreo.ForeColor = Color.FromArgb(27, 94, 32);
+        _regQueue.ResetSingleKey();
         txtHoTen.Focus();
     }
 
-    private void btnDangKy_Click(object sender, EventArgs e)
+    private async void btnDangKy_Click(object sender, EventArgs e)
     {
         if (string.IsNullOrWhiteSpace(txtHoTen.Text))
         {
-            MessageBox.Show("Vui lÃ²ng nháº­p há» tÃªn bá»‡nh nhÃ¢n.", "Thiáº¿u thÃ´ng tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("Vui lòng nhập họ tên bệnh nhân.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             txtHoTen.Focus();
             return;
         }
 
-        MessageBox.Show("Sáº½ gá»­i yÃªu cáº§u Ä‘Äƒng kÃ½ & cáº¥p STT qua socket TCP (cÃ³ Idempotency Key).", "Quáº§y nháº­n bá»‡nh", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        btnDangKy.Enabled = false;
+        try
+        {
+            var req = new RegisterPatientRequest
+            {
+                PatientId = string.IsNullOrWhiteSpace(txtMaBN.Text) ? null : txtMaBN.Text.Trim(),
+                FullName = txtHoTen.Text.Trim(),
+                BirthYear = (int)numNamSinh.Value,
+                Gender = cboGioiTinh.SelectedItem?.ToString() ?? "Nam",
+                Phone = txtSoDienThoai.Text.Trim(),
+                Address = txtDiaChi.Text.Trim(),
+                RegistrationType = radCoHen.Checked ? RegistrationType.Appointment : RegistrationType.WalkIn
+            };
+
+            // D5: Reuse CurrentSingleKey until confirmed ACK or explicit Reset.
+            var res = await _regQueue.RegisterSingleAsync(req);
+            if (res.Ok && res.Data is not null)
+            {
+                var d = res.Data;
+                txtMaBN.Text = d.PatientId;
+                var retryTag = d.IsDuplicateRetry ? " (Idempotent retry)" : string.Empty;
+                lblSttVuaCap.Text = $"STT: {d.QueueNumber} → {d.AssignedRoom} (VT #{d.QueuePosition}){retryTag}";
+            }
+            else
+            {
+                MessageBox.Show(
+                    $"{res.ErrorMessage}\n\n(Giữ nguyên mã Idempotency Key để bấm lại an toàn khi có mạng.)",
+                    "Quầy nhận bệnh",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+        }
+        finally
+        {
+            btnDangKy.Enabled = true;
+        }
     }
 
-    private void btnDangKy10_Click(object sender, EventArgs e)
+    private async void btnDangKy10_Click(object sender, EventArgs e)
     {
-        MessageBox.Show("Sáº½ gá»­i 10 yÃªu cáº§u Ä‘Äƒng kÃ½ liÃªn tiáº¿p qua socket TCP (ká»‹ch báº£n D5).", "ÄÄƒng kÃ½ 10 bá»‡nh nhÃ¢n", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        var batch = Enumerable.Range(1, 10).Select(i => new RegisterPatientRequest
+        {
+            FullName = $"Bệnh nhân Demo D5-{Environment.TickCount64 % 10000}-{i}",
+            BirthYear = 1985 + i,
+            Gender = i % 2 == 0 ? "Nữ" : "Nam",
+            Phone = $"090000{i:D4}",
+            Address = "TP.HCM",
+            RegistrationType = i % 2 == 0 ? RegistrationType.Appointment : RegistrationType.WalkIn
+        });
+
+        await _regQueue.EnqueueAndFlushBatchAsync(batch);
     }
 
-    private void btnLamMoi_Click(object sender, EventArgs e)
+    private async void btnLamMoi_Click(object sender, EventArgs e)
     {
-        MessageBox.Show("Sáº½ táº£i láº¡i danh sÃ¡ch hÃ ng chá» tá»« mÃ¡y chá»§.", "LÃ m má»›i", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        await _client.SyncStateAsync();
+    }
+
+    internal static (string Host, int Port) ParseServerAddress(string serverAddress)
+    {
+        var parts = serverAddress.Split(':', StringSplitOptions.TrimEntries);
+        var host = parts.Length > 0 && !string.IsNullOrWhiteSpace(parts[0]) ? parts[0] : "127.0.0.1";
+        var port = parts.Length > 1 && int.TryParse(parts[1], out var p) ? p : 5000;
+        return (host, port);
     }
 }
