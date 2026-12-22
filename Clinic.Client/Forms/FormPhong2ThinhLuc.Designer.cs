@@ -1,4 +1,4 @@
-namespace Clinic.Client.Forms;
+﻿namespace Clinic.Client.Forms;
 
 partial class FormPhong2ThinhLuc
 {
@@ -288,7 +288,7 @@ partial class FormPhong2ThinhLuc
         btnHoanTat.Name = "btnHoanTat";
         btnHoanTat.Size = new Size(670, 45);
         btnHoanTat.TabIndex = 5;
-        btnHoanTat.Text = "Lưu kết quả & Đánh dấu đã đo thính lực (Chuyển về Phòng 1)";
+        btnHoanTat.Text = "Lưu kết quả && Đánh dấu đã đo thính lực (Chuyển về Phòng 1)";
         btnHoanTat.UseVisualStyleBackColor = false;
         btnHoanTat.Click += btnHoanTat_Click;
         // 

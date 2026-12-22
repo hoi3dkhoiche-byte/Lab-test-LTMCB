@@ -1,4 +1,4 @@
-namespace Clinic.Client.Forms;
+﻿namespace Clinic.Client.Forms;
 
 partial class FormQuayThuoc
 {
@@ -194,7 +194,7 @@ partial class FormQuayThuoc
         grpToaThuoc.Size = new Size(640, 587);
         grpToaThuoc.TabIndex = 0;
         grpToaThuoc.TabStop = false;
-        grpToaThuoc.Text = "Chi tiết toa thuốc & Phát thuốc";
+        grpToaThuoc.Text = "Chi tiết toa thuốc && Phát thuốc";
         // 
         // lblThongTinToa
         // 

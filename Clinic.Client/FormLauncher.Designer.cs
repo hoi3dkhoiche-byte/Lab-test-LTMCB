@@ -1,4 +1,4 @@
-namespace Clinic.Client;
+﻿namespace Clinic.Client;
 
 partial class FormLauncher
 {
@@ -108,9 +108,9 @@ partial class FormLauncher
         // 
         lblPort.AutoSize = true;
         lblPort.Font = new Font("Segoe UI", 9.5F);
-        lblPort.Location = new Point(268, 30);
+        lblPort.Location = new Point(260, 30);
         lblPort.Name = "lblPort";
-        lblPort.Size = new Size(40, 17);
+        lblPort.Size = new Size(42, 17);
         lblPort.TabIndex = 2;
         lblPort.Text = "Cổng:";
         // 
@@ -152,7 +152,7 @@ partial class FormLauncher
         btnQuayNhanBenh.Name = "btnQuayNhanBenh";
         btnQuayNhanBenh.Size = new Size(392, 40);
         btnQuayNhanBenh.TabIndex = 0;
-        btnQuayNhanBenh.Text = "1. Quầy nhận bệnh (Đăng ký & Điều phối)";
+        btnQuayNhanBenh.Text = "1. Quầy nhận bệnh (Đăng ký && Điều phối)";
         btnQuayNhanBenh.UseVisualStyleBackColor = false;
         btnQuayNhanBenh.Click += btnQuayNhanBenh_Click;
         // 
@@ -167,7 +167,7 @@ partial class FormLauncher
         btnPhong1.Name = "btnPhong1";
         btnPhong1.Size = new Size(392, 40);
         btnPhong1.TabIndex = 1;
-        btnPhong1.Text = "2. Phòng 1 - Bác sĩ khám & Kê toa";
+        btnPhong1.Text = "2. Phòng 1 - Bác sĩ khám && Kê toa";
         btnPhong1.UseVisualStyleBackColor = false;
         btnPhong1.Click += btnPhong1_Click;
         // 

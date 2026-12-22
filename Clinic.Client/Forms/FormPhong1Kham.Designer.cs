@@ -1,4 +1,4 @@
-namespace Clinic.Client.Forms;
+﻿namespace Clinic.Client.Forms;
 
 partial class FormPhong1Kham
 {
@@ -142,7 +142,7 @@ partial class FormPhong1Kham
         lblTitle.Name = "lblTitle";
         lblTitle.Size = new Size(340, 25);
         lblTitle.TabIndex = 0;
-        lblTitle.Text = "PHÒNG 1 — BÁC SĨ KHÁM & KÊ TOA";
+        lblTitle.Text = "PHÒNG 1 — BÁC SĨ KHÁM && KÊ TOA";
         // 
         // lblTrangThaiKetNoi
         // 
@@ -336,7 +336,7 @@ partial class FormPhong1Kham
         grpKetQuaKham.Size = new Size(796, 178);
         grpKetQuaKham.TabIndex = 0;
         grpKetQuaKham.TabStop = false;
-        grpKetQuaKham.Text = "Kết quả khám & Chỉ định cận lâm sàng";
+        grpKetQuaKham.Text = "Kết quả khám && Chỉ định cận lâm sàng";
         // 
         // lblTrieuChung
         // 
@@ -547,7 +547,7 @@ partial class FormPhong1Kham
         grpTaiKham.Size = new Size(796, 68);
         grpTaiKham.TabIndex = 2;
         grpTaiKham.TabStop = false;
-        grpTaiKham.Text = "Hẹn tái khám & Chỉ định cho lần tái khám sau";
+        grpTaiKham.Text = "Hẹn tái khám && Chỉ định cho lần tái khám sau";
         // 
         // chkTaiKham
         // 
@@ -606,7 +606,7 @@ partial class FormPhong1Kham
         btnHoanTatKham.Name = "btnHoanTatKham";
         btnHoanTatKham.Size = new Size(796, 42);
         btnHoanTatKham.TabIndex = 3;
-        btnHoanTatKham.Text = "Hoàn tất khám, lưu toa thuốc & Chuyển Quầy thuốc (Phòng 4)";
+        btnHoanTatKham.Text = "Hoàn tất khám, lưu toa thuốc && Chuyển Quầy thuốc (Phòng 4)";
         btnHoanTatKham.UseVisualStyleBackColor = false;
         btnHoanTatKham.Click += btnHoanTatKham_Click;
         // 

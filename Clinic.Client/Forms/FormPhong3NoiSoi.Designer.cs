@@ -1,4 +1,4 @@
-namespace Clinic.Client.Forms;
+﻿namespace Clinic.Client.Forms;
 
 partial class FormPhong3NoiSoi
 {
@@ -194,7 +194,7 @@ partial class FormPhong3NoiSoi
         grpKetQua.Size = new Size(690, 587);
         grpKetQua.TabIndex = 0;
         grpKetQua.TabStop = false;
-        grpKetQua.Text = "Tải lên hình ảnh & Mô tả kết quả nội soi";
+        grpKetQua.Text = "Tải lên hình ảnh && Mô tả kết quả nội soi";
         // 
         // lblBenhNhan
         // 
@@ -264,7 +264,7 @@ partial class FormPhong3NoiSoi
         lblMoTa.Padding = new Padding(0, 6, 0, 2);
         lblMoTa.Size = new Size(670, 26);
         lblMoTa.TabIndex = 3;
-        lblMoTa.Text = "Mô tả hình ảnh nội soi & Kết luận:";
+        lblMoTa.Text = "Mô tả hình ảnh nội soi && Kết luận:";
         // 
         // txtMoTaNoiSoi
         // 
@@ -298,7 +298,7 @@ partial class FormPhong3NoiSoi
         btnHoanTat.Name = "btnHoanTat";
         btnHoanTat.Size = new Size(670, 45);
         btnHoanTat.TabIndex = 6;
-        btnHoanTat.Text = "Tải lên ảnh & Đánh dấu đã nội soi (Chuyển về Phòng 1)";
+        btnHoanTat.Text = "Tải lên ảnh && Đánh dấu đã nội soi (Chuyển về Phòng 1)";
         btnHoanTat.UseVisualStyleBackColor = false;
         btnHoanTat.Click += btnHoanTat_Click;
         // 

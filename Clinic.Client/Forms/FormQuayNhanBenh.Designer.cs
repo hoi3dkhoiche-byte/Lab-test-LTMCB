@@ -1,4 +1,4 @@
-namespace Clinic.Client.Forms;
+﻿namespace Clinic.Client.Forms;
 
 partial class FormQuayNhanBenh
 {
@@ -379,7 +379,7 @@ partial class FormQuayNhanBenh
         btnDangKy.Name = "btnDangKy";
         btnDangKy.Size = new Size(346, 42);
         btnDangKy.TabIndex = 18;
-        btnDangKy.Text = "Đăng ký & Cấp số thứ tự";
+        btnDangKy.Text = "Đăng ký && Cấp số thứ tự";
         btnDangKy.UseVisualStyleBackColor = false;
         btnDangKy.Click += btnDangKy_Click;
         // 
@@ -423,7 +423,7 @@ partial class FormQuayNhanBenh
         grpDanhSach.Size = new Size(765, 607);
         grpDanhSach.TabIndex = 0;
         grpDanhSach.TabStop = false;
-        grpDanhSach.Text = "Danh sách thứ tự & Trạng thái bệnh nhân ở các phòng";
+        grpDanhSach.Text = "Danh sách thứ tự && Trạng thái bệnh nhân ở các phòng";
         // 
         // pnlFilter
         // 
